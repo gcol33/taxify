@@ -208,7 +208,7 @@ res[, c("input_name", "matched_name", "match_type", "rank")]
 
 ## Names no backbone matches
 
-A name that reaches no record has `match_type = "none"` or `"out_of_scope"`. The genus register decides between the two: an index of the genera in all <!-- manifest:backbone-count -->19<!-- /manifest:backbone-count --> backbones, each with its kingdom, family and life form, built over a fixed set of backbones and downloaded like a backbone, so every machine reports the same labels.
+A name that reaches no record has `match_type = "none"` or `"out_of_scope"`. The genus register decides between the two: an index of the genera in all <!-- manifest:backbone-count -->20<!-- /manifest:backbone-count --> backbones, each with its kingdom, family and life form, built over a fixed set of backbones and downloaded like a backbone, so every machine reports the same labels.
 
 ```{r unmatched}
 un <- taxify(c("Blorbus maximus", "Carcinus maenas"), backbone = "wfo",

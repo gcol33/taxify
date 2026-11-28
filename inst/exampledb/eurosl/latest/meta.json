@@ -1,0 +1,6 @@
+{
+  "backend": "eurosl",
+  "version": "example",
+  "nrow": 12,
+  "static": true
+}

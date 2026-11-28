@@ -325,7 +325,7 @@ writeLines(readLines(lock))
 
 ## Where next
 
-- [Choosing and combining backbones](backbones.html): the 19 backbones of taxa, fallback chains, downloads and version pinning.
+- [Choosing and combining backbones](backbones.html): the 20 backbones of taxa, fallback chains, downloads and version pinning.
 
 - [Checking a name list](inspecting-names.html): every label `inspect()` reports, and `reconcile()` for a checklist.
 

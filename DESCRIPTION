@@ -1,6 +1,6 @@
 Package: taxify
 Title: Offline Taxonomic Name Matching Against Darwin Core Backbones
-Version: 0.8.0
+Version: 0.9.0
 Authors@R:
     person("Gilles", "Colling", , "gilles.colling051@gmail.com",
            role = c("aut", "cre", "cph"),
@@ -10,7 +10,7 @@ Description: Matches taxonomic names against local copies of published
     'World Flora Online', 'WoRMS', 'NCBI Taxonomy', 'Open Tree of Life',
     'Euro+Med', 'Species Fungorum', 'AlgaeBase', 'FishBase', 'SeaLifeBase',
     'Reptile Database', 'LCVP', 'WCVP', 'Mammal Diversity Database',
-    'AviList', 'LPSN') and two vegetation classifications, and resolves each
+    'AviList', 'LPSN', 'EuroSL') and two vegetation classifications, and resolves each
     name to its accepted name. It performs the name-resolution step of
     'taxize' and 'WorldFlora', run offline against these files. Names are
     cleaned of authors and qualifiers, matched exactly and then by edit

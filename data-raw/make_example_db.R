@@ -218,6 +218,29 @@ backbones$wcvp <- function() {
   )), "wcvp")
 }
 
+# ---- EuroSL (a parent-linked tree: an aggregate, a section, a synonym) ----
+backbones$eurosl <- function() {
+  ex <- function(i) sprintf("eurosl-ex-%03d", i)
+  eurosl <- do.call(rbind, list(
+    bb_row("Plantae",                    NA,         NA,            NA,           ex(1),  rank = "UNRANKED"),
+    bb_row("Compositae",                 NA,         NA,            "Compositae", ex(2),  rank = "FAMILY", authorship = "Giseke"),
+    bb_row("Achillea",                   "Achillea", NA,            "Compositae", ex(3),  rank = "GENUS", authorship = "L."),
+    bb_row("Achillea millefolium aggr.", "Achillea", "millefolium", "Compositae", ex(4),  rank = "SPECIES AGGREGATE"),
+    bb_row("Achillea millefolium",       "Achillea", "millefolium", "Compositae", ex(5),  authorship = "L."),
+    bb_row("Achillea collina",           "Achillea", "collina",     "Compositae", ex(6),  authorship = "(Wirtg. ex Becker) Heimerl"),
+    bb_row("Achillea lanulosa",          "Achillea", "lanulosa",    "Compositae", ex(7),  status = "SYNONYM", acc_id = ex(5), authorship = "Nutt."),
+    bb_row("Rubiaceae",                  NA,         NA,            "Rubiaceae",  ex(8),  rank = "FAMILY", authorship = "Juss."),
+    bb_row("Galium",                     "Galium",   NA,            "Rubiaceae",  ex(9),  rank = "GENUS", authorship = "L."),
+    bb_row("Galium sect. Leiogalium",    "Galium",   NA,            "Rubiaceae",  ex(10), rank = "SECTION"),
+    bb_row("Galium album",               "Galium",   "album",       "Rubiaceae",  ex(11), authorship = "Mill."),
+    bb_row("Galium mollugo",             "Galium",   "mollugo",     "Rubiaceae",  ex(12), authorship = "L.")
+  ))
+  eurosl$parent_name_usage_id <- c(NA, ex(1), ex(2), ex(3), ex(4), ex(4), NA,
+                                   ex(1), ex(8), ex(9), ex(10), ex(10))
+  eurosl$kingdom <- "Plantae"
+  write_backbone(eurosl, "eurosl")
+}
+
 # ---- Syntaxon backbones (EuroVegChecklist, Czech national classification) ----
 # Whole classes of the real backbones, unkeyed, as taxifydb's readers assemble
 # them, frozen in data-raw/syntaxa/<name>.tsv by

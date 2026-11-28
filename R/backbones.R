@@ -26,7 +26,7 @@
     name = c(
       "wfo", "col", "colxr", "gbif", "itis", "ncbi", "ott", "worms", "euromed",
       "fungorum", "algaebase", "fishbase", "sealifebase", "reptiledb",
-      "lcvp", "wcvp", "mdd", "avilist", "lpsn", "evc", "vegcz"
+      "lcvp", "wcvp", "mdd", "avilist", "lpsn", "eurosl", "evc", "vegcz"
     ),
     title = c(
       "World Flora Online", "Catalogue of Life",
@@ -39,6 +39,7 @@
       "World Checklist of Vascular Plants", "Mammal Diversity Database",
       "AviList Global Avian Checklist",
       "List of Prokaryotic names with Standing in Nomenclature",
+      "EuroSL, European standard list for biological observation data",
       "EuroVegChecklist", "Vegetation of the Czech Republic"
     ),
     scope = c(
@@ -48,6 +49,7 @@
       "Fishes", "Non-fish marine/aquatic", "Reptiles",
       "Vascular plants", "Vascular plants", "Mammals", "Birds",
       "Prokaryotes (Bacteria/Archaea)",
+      "European plants, bryophytes, lichens, algae",
       "European vegetation units (syntaxa)",
       "Czech vegetation units (syntaxa)"
     ),
@@ -71,6 +73,7 @@
       "https://www.mammaldiversity.org/",
       "https://www.avilist.org/",
       "https://lpsn.dsmz.de",
+      "https://eurosl.infinitenature.org/",
       "https://floraveg.eu/vegetation/",
       "https://pladias.cz/en/vegetation/"
     ),
@@ -83,20 +86,21 @@
       "the FishBase backbone", "the SeaLifeBase backbone",
       "the Reptile Database backbone", "the LCVP backbone", "the WCVP backbone",
       "the Mammal Diversity Database backbone", "the AviList backbone",
-      "the LPSN backbone", "the EuroVegChecklist syntaxon backbone",
+      "the LPSN backbone", "the EuroSL backbone",
+      "the EuroVegChecklist syntaxon backbone",
       "the Vegetation of the Czech Republic syntaxon backbone"
     ),
     version = c(
       "2024-12", "2025", "2026-07-17", "2023-08-28", "2025.04", "2025.04",
       "3.7.3", "2025.04",
       "2026.07", "2025.04", "2025.04", "2026.06", "2026.06", "2026.06",
-      "3.0.1", "2026.06", "2.5", "2025b", "2026.07", "4",
+      "3.0.1", "2026.06", "2.5", "2025b", "2026.07", "2026.11", "4",
       "2026.10"
     ),
     prefix_fallback = c(
       TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE,
       FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE,
-      FALSE, TRUE, TRUE
+      FALSE, FALSE, TRUE, TRUE
     ),
     # The kingdom a backbone's rows always belong to, for a backbone whose
     # scope is unambiguous, whether or not its .vtr carries a `kingdom`
@@ -109,19 +113,19 @@
     # MDD, AviList, ReptileDB and FishBase each cover one animal group.
     # AlgaeBase and SeaLifeBase are left NA: "algae" and "non-fish
     # marine/aquatic" each span more than one kingdom, so there is no single
-    # correct fixed value; LPSN spans Bacteria and Archaea for the same
-    # reason.
+    # correct fixed value; LPSN spans Bacteria and Archaea, and EuroSL plants
+    # and lichens (Fungi), for the same reason.
     fixed_kingdom = c(
       "plantae", NA, NA, NA, NA, NA, NA, NA, "plantae",
       "fungi", NA, "animalia", NA, "animalia", "plantae", "plantae",
-      "animalia", "animalia", NA, NA, NA
+      "animalia", "animalia", NA, NA, NA, NA
     ),
     # The nomenclature the backbone's names follow (see
     # .nomenclature_codes()): "taxon" for botanical, zoological and
     # prokaryote names, "syntaxon" for vegetation units. A name is matched
     # under one code, so the default chain and every fallback chain stay
     # within one.
-    code = c(rep("taxon", 19L), "syntaxon", "syntaxon"),
+    code = c(rep("taxon", 20L), "syntaxon", "syntaxon"),
     stringsAsFactors = FALSE
   )
 }
@@ -190,7 +194,7 @@ backbone_label <- function(name) {
 #' @noRd
 .backbone_priority <- function() {
   default <- c(
-    "colxr", "col", "worms", "wcvp", "euromed", "lcvp", "wfo",
+    "colxr", "col", "worms", "wcvp", "euromed", "eurosl", "lcvp", "wfo",
     "fungorum", "algaebase", "fishbase", "sealifebase", "reptiledb", "mdd", "avilist",
     "lpsn",
     "gbif", "itis", "ncbi", "ott",

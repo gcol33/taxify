@@ -1,3 +1,28 @@
+# taxify 0.9.0
+
+## New features
+
+* New backbone `"eurosl"`: EuroSL, the European standard list for biological
+  observation data, which the ESy vegetation expert systems and EIVE
+  classify against (vascular plants and bryophytes after Euro+Med PlantBase,
+  plus lichens, charophytes and marine algae; release 2026-11-24, 157,830
+  names). `install_backbones("eurosl")` downloads it, and
+  `taxify(x, backbone = "eurosl")` translates names from WFO, GBIF, COL or
+  Euro+Med to EuroSL names. `taxon_id` is EuroSL's stable `UUID`, misapplied
+  synonyms (`sensu` / `auct.`) are left out so their names do not resolve to
+  the concept they were misapplied to, and `cite()` names EuroSL and
+  Euro+Med (#99).
+* `upstream()` and `downstream()` walk the parent links of a backbone that
+  stores them (`parent_name_usage_id`, currently EuroSL), so they reach every
+  rank the backbone uses: `upstream()` returns the aggregate, section, tribe
+  and subdivision above a species, and `downstream()` lists the members of an
+  aggregate (`"Achillea millefolium agg."`) or a section.
+
+## Bug fixes
+
+* `downstream()` keeps the capital of an infrageneric epithet in the name it
+  looks up (`"Galium sect. Leiogalium"`), which it used to lower-case.
+
 # taxify 0.8.0
 
 ## Breaking changes

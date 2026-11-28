@@ -81,6 +81,7 @@ wcvp_backend        <- function() make_backend("wcvp")
 mdd_backend         <- function() make_backend("mdd")
 avilist_backend     <- function() make_backend("avilist")
 lpsn_backend        <- function() make_backend("lpsn")
+eurosl_backend      <- function() make_backend("eurosl")
 evc_backend         <- function() make_backend("evc")
 vegcz_backend       <- function() make_backend("vegcz")
 

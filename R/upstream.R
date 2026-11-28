@@ -6,7 +6,9 @@
 # ranks to a taxify() result as columns, upstream() takes a bare name and
 # returns the lineage as a tidy long frame, one row per ancestor rank. A
 # synonym or misspelling is resolved to its accepted taxon first, so the lineage
-# is the accepted taxon's.
+# is the accepted taxon's. On a backbone that stores parent links (see
+# R/parent-tree.R) the lineage is the chain of parents, with every rank the
+# backbone uses (an aggregate, a section) and not only the six columns.
 
 
 # Linnaean rank ordering (coarse -> fine). Only the six ranks the backbones
@@ -25,7 +27,9 @@
 #' List the higher classification (ancestors) of a taxon
 #'
 #' Returns the lineage above `taxon` (its genus, family, order, class, phylum,
-#' and kingdom, for whichever of those ranks the backbone stores) as a tidy
+#' and kingdom, for whichever of those ranks the backbone stores; on a backbone
+#' that stores parent links, `"eurosl"`, every ancestor rank, aggregates and
+#' sections included) as a tidy
 #' frame with one row per ancestor rank. Where [downstream()] reaches down to
 #' descendants, `upstream()` reaches up to ancestors; where [add_classification()]
 #' attaches the ranks to an existing [taxify()] result, `upstream()` takes a bare
@@ -38,7 +42,9 @@
 #'   (default) uses the highest-priority installed backbone; name one that
 #'   stores the higher ranks (e.g. `"col"`) for a full lineage.
 #' @param to Optional rank (or ranks) to restrict the output to, e.g.
-#'   `to = "family"` answers "what family is this in?" with a single row.
+#'   `to = "family"` answers "what family is this in?" with a single row. Ranks
+#'   are matched in lower case as the backbone writes them (`"species
+#'   aggregate"`, `"section"` on `"eurosl"`).
 #'   `NULL` (default) returns the whole lineage.
 #' @param ... Matching arguments passed to [taxify()] when resolving `taxon`
 #'   (e.g. `fuzzy`, `fuzzy_threshold`, `kingdom`, `region`). Must be named.
@@ -46,7 +52,7 @@
 #'
 #' @return A data.frame with one row per ancestor rank, columns: `input_name` (the
 #'   name as supplied), `accepted_name` (what it resolved to), `rank`, `name`,
-#'   `backbone`, ordered kingdom -> genus. Empty when `taxon` does not resolve or
+#'   `backbone`, ordered coarse -> fine. Empty when `taxon` does not resolve or
 #'   the backbone stores no ranks above it.
 #'
 #' @seealso [downstream()] for descendants, [add_classification()] to attach the
@@ -92,8 +98,22 @@ upstream <- function(taxon, backbone = NULL, to = NULL, ..., verbose = TRUE) {
   acc_name <- res$accepted_name[1L]
   own_rank <- tolower(res$rank[1L] %||% NA_character_)
 
+  schema <- vtr_schema(bb)
+  if (has_parent_links(schema)) {
+    anc <- parent_ancestors(bb, acc_id)
+    if (nrow(anc) == 0L) return(empty)
+    anc <- anc[rev(seq_len(nrow(anc))), , drop = FALSE]
+    out <- data.frame(input_name = taxon, accepted_name = acc_name,
+                      rank = tolower(anc$taxon_rank), name = anc$canonical_name,
+                      backbone = bb_name, stringsAsFactors = FALSE)
+    if (!is.null(to)) out <- out[out$rank %in% tolower(as.character(to)), ,
+                                 drop = FALSE]
+    rownames(out) <- NULL
+    return(out)
+  }
+
   # Read the denormalized ancestor columns the backbone stores.
-  avail <- intersect(.upstream_cols, vtr_schema(bb))
+  avail <- intersect(.upstream_cols, schema)
   if (length(avail) == 0L) {
     if (verbose) message(sprintf(
       "upstream(): backbone '%s' stores no classification columns.", bb_name))

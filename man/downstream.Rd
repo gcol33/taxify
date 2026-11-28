@@ -14,7 +14,9 @@ downstream(
 }
 \arguments{
 \item{taxon}{A single higher-taxon name (a genus, family, order, class,
-phylum, or kingdom).}
+phylum, or kingdom). On a backbone that stores parent links (\code{"eurosl"})
+any accepted taxon works, including an aggregate
+(\code{"Achillea millefolium agg."}) or a section.}
 
 \item{backbone}{A single backbone name or a \code{taxify_backend} object. \code{NULL}
 (default) uses the highest-priority installed backbone; name one that
@@ -37,7 +39,8 @@ A data.frame of accepted descendants, columns: \code{name}, \code{authorship},
 \code{rank}, \code{kingdom_group} (the coarse kingdom, as in \code{\link[=taxify]{taxify()}} output),
 \code{family}, \code{genus}, \code{taxon_id}, \code{parent}, \code{parent_rank}, \code{backbone}. Empty
 when \code{taxon} is not found, its rank is one the backbone does not store as a
-column (e.g. subfamily, tribe), or it has no descendants at \code{downto}.
+column (e.g. subfamily, tribe) and the backbone stores no parent links, or
+it has no descendants at \code{downto}.
 }
 \description{
 Returns every accepted taxon at \code{downto} rank that sits beneath \code{taxon},

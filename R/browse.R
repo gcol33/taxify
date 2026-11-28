@@ -112,11 +112,17 @@ taxify_internal <- function(...) {
 }
 
 
-#' Title-case a single taxon name (genus or family)
+#' Title-case a single taxon name
+#'
+#' The first letter upper case, the rest lower case, except the epithet after
+#' an infrageneric rank marker, which the botanical code capitalizes
+#' (`Galium sect. Leiogalium`).
 #' @noRd
 title_case_taxon <- function(s) {
   s <- trimws(s)
-  paste0(toupper(substring(s, 1L, 1L)), tolower(substring(s, 2L)))
+  s <- paste0(toupper(substring(s, 1L, 1L)), tolower(substring(s, 2L)))
+  gsub("\\b((sub)?(sect|ser|gen|g)\\.\\s+)(\\p{Ll})", "\\1\\U\\4", s,
+       perl = TRUE)
 }
 
 

@@ -15,7 +15,8 @@ synonyms and typos are resolved first).}
 stores the higher ranks (e.g. \code{"col"}) for a full lineage.}
 
 \item{to}{Optional rank (or ranks) to restrict the output to, e.g.
-\code{to = "family"} answers "what family is this in?" with a single row.
+\code{to = "family"} answers "what family is this in?" with a single row. Ranks
+are matched in lower case as the backbone writes them (\code{"species aggregate"}, \code{"section"} on \code{"eurosl"}).
 \code{NULL} (default) returns the whole lineage.}
 
 \item{...}{Matching arguments passed to \code{\link[=taxify]{taxify()}} when resolving \code{taxon}
@@ -26,12 +27,14 @@ stores the higher ranks (e.g. \code{"col"}) for a full lineage.}
 \value{
 A data.frame with one row per ancestor rank, columns: \code{input_name} (the
 name as supplied), \code{accepted_name} (what it resolved to), \code{rank}, \code{name},
-\code{backbone}, ordered kingdom -> genus. Empty when \code{taxon} does not resolve or
+\code{backbone}, ordered coarse -> fine. Empty when \code{taxon} does not resolve or
 the backbone stores no ranks above it.
 }
 \description{
 Returns the lineage above \code{taxon} (its genus, family, order, class, phylum,
-and kingdom, for whichever of those ranks the backbone stores) as a tidy
+and kingdom, for whichever of those ranks the backbone stores; on a backbone
+that stores parent links, \code{"eurosl"}, every ancestor rank, aggregates and
+sections included) as a tidy
 frame with one row per ancestor rank. Where \code{\link[=downstream]{downstream()}} reaches down to
 descendants, \code{upstream()} reaches up to ancestors; where \code{\link[=add_classification]{add_classification()}}
 attaches the ranks to an existing \code{\link[=taxify]{taxify()}} result, \code{upstream()} takes a bare

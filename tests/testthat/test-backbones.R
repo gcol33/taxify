@@ -1,11 +1,11 @@
-test_that("backbone registry lists 19 taxon and 2 syntaxon backbones", {
+test_that("backbone registry lists 20 taxon and 2 syntaxon backbones", {
   reg <- taxify:::.backbone_registry()
-  expect_equal(nrow(reg), 21L)
+  expect_equal(nrow(reg), 22L)
   expect_setequal(
     reg$name[reg$code == "taxon"],
     c("wfo", "col", "colxr", "gbif", "itis", "ncbi", "ott", "worms", "euromed",
       "fungorum", "algaebase", "fishbase", "sealifebase", "reptiledb",
-      "lcvp", "wcvp", "mdd", "avilist", "lpsn")
+      "lcvp", "wcvp", "mdd", "avilist", "lpsn", "eurosl")
   )
   expect_setequal(reg$name[reg$code == "syntaxon"], c("evc", "vegcz"))
   expect_false(any(is.na(reg$scope)))
@@ -29,7 +29,7 @@ test_that("resolve_backend error lists the registry backbones", {
 
 test_that("list_backbones returns one row per backbone with scope and installed flag", {
   bb <- list_backbones(verbose = FALSE)
-  expect_equal(nrow(bb), 21L)
+  expect_equal(nrow(bb), 22L)
   expect_true(all(c("name", "title", "scope", "n_names", "size_mb", "version",
                     "source_date", "installed", "code", "source") %in%
                     names(bb)))
@@ -44,7 +44,7 @@ test_that("taxify_databases stacks backbones and enrichments under a type column
   expect_true(all(c("type", "name", "scope", "n_rows", "version",
                     "source_date", "installed", "source") %in% names(db)))
   expect_setequal(unique(db$type), c("backbone", "enrichment"))
-  expect_equal(sum(db$type == "backbone"), 21L)
+  expect_equal(sum(db$type == "backbone"), 22L)
 })
 
 test_that("backbone_fixed_kingdom names the kingdom of single-kingdom backbones", {

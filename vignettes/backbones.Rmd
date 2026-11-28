@@ -27,7 +27,7 @@ library(taxify)
 
 ## The default fallback chain
 
-A backbone is a published taxonomic database stored as a file on your disk. taxify supports <!-- manifest:backbone-count -->19<!-- /manifest:backbone-count --> backbones of taxa, and two of vegetation units described in [Matching vegetation units](vegetation-units.html). `list_backbones()` reports each one's scope, version, number of names and whether it is installed:
+A backbone is a published taxonomic database stored as a file on your disk. taxify supports <!-- manifest:backbone-count -->20<!-- /manifest:backbone-count --> backbones of taxa, and two of vegetation units described in [Matching vegetation units](vegetation-units.html). `list_backbones()` reports each one's scope, version, number of names and whether it is installed:
 
 
 ``` r
@@ -316,6 +316,8 @@ The first backbone in the vector sets the treatment for most names, and broader 
 - **Vascular plants**: `"wfo"`, or `c("wfo", "col")` for cultivars, names from older floras and recently moved genera that WFO lacks. The World Checklist of Vascular Plants (`"wcvp"`) and the Leipzig Catalogue of Vascular Plants (`"lcvp"`) are alternatives with their own treatment.
 
 - **European vegetation data**: `c("euromed", "wfo")`. Euro+Med PlantBase covers the native and introduced vascular plants of Europe, the Mediterranean and the Caucasus, and WFO resolves the names outside it.
+
+- **Plot data for the ESy expert systems and EIVE**: `"eurosl"`. EuroSL, the European standard list for biological observation data, is the taxonomic list these systems classify against: vascular plants and bryophytes after Euro+Med, plus lichens, charophytes and marine algae. Matching plot names against it translates them to EuroSL names. EuroSL stores its aggregates and sections as taxa, and `upstream()` and `downstream()` reach them: `upstream("Achillea millefolium", backbone = "eurosl", to = "species aggregate")` returns *Achillea millefolium* aggr.
 
 - **Marine and aquatic species**: `"worms"`, the World Register of Marine Species, with `"col"` after it for the terrestrial taxa of an estuarine list.
 

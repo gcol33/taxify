@@ -1,7 +1,9 @@
 # ---- Downstream: all descendants of a taxon at a target rank ----
 #
 # Descendants are selected from the denormalized classification column for
-# the parent rank. The parent itself is excluded.
+# the parent rank. A backbone that stores parent links (see R/parent-tree.R)
+# also reaches a parent at a rank no column holds, such as an aggregate or a
+# section, by walking the links down. The parent itself is excluded.
 
 
 
@@ -50,7 +52,9 @@ collect_by_ancestor <- function(bb, col, value, sel_cols) {
 #'
 #' Detects the parent's rank from its own accepted row(s), restricted to the
 #' ranks in `parent_cols`; when the parent is not a stored node, probes each of
-#' those classification columns finest first. Rows are resolved to a coarse
+#' those classification columns finest first. When neither finds it and the
+#' backbone stores parent links, the descendants are those links walked down
+#' from the parent's own accepted row(s). Rows are resolved to a coarse
 #' kingdom group in the order the `kingdom =` filter of [taxify()] uses
 #' (`row_kingdom_groups()`), so a homonymous parent is split by `kingdom`, and
 #' a result that mixes kingdoms without it warns.
@@ -77,12 +81,14 @@ collect_descendants <- function(taxon, backbone, target_rank, kingdom,
   bb_name <- backbone_name_of(backbone)
   bb <- backbone_path(backbone, verbose = verbose)
   taxon <- title_case_taxon(taxon)
+  if (is_aggregate_name(taxon)) taxon <- canon_agg_marker(taxon)
   any_rank <- is.null(target_rank) || identical(target_rank, "any")
 
   schema <- vtr_schema(bb)
   parent_cols <- intersect(parent_cols, schema)
   has_kingdom <- "kingdom" %in% schema
   has_genus <- "genus" %in% schema
+  has_tree <- has_parent_links(schema)
 
   empty <- data.frame(
     name = character(0L), authorship = character(0L), rank = character(0L),
@@ -107,7 +113,7 @@ collect_descendants <- function(taxon, backbone, target_rank, kingdom,
 
   # 1. The parent's own rank -> the column its descendants are filtered on.
   parent_rank <- NA_character_
-  self_cols <- c("canonical_name", "taxon_rank",
+  self_cols <- c("canonical_name", "taxon_rank", if (has_tree) "taxon_id",
                  if (has_kingdom) "kingdom", if (has_genus) "genus")
   self <- tryCatch(
     vectra::tbl(bb) |>
@@ -149,6 +155,18 @@ collect_descendants <- function(taxon, backbone, target_rank, kingdom,
         anc_col <- col
         parent_rank <- names(.rank_to_column)[match(col, .rank_to_column)]
         break
+      }
+    }
+  }
+  # 3. Parent links: the parent is a stored node at a rank no column holds.
+  if (is.null(hits) && has_tree && !is.null(self) && nrow(self) > 0L) {
+    h <- parent_descendants(bb, self$taxon_id, sel_cols)
+    if (!is.null(h) && nrow(h) > 0L) {
+      h$kingdom_group <- kingdom_of(h)
+      h <- h[in_set(h$kingdom_group), , drop = FALSE]
+      if (nrow(h) > 0L) {
+        hits <- h
+        parent_rank <- toupper(self$taxon_rank[[1L]])
       }
     }
   }
@@ -208,7 +226,9 @@ collect_descendants <- function(taxon, backbone, target_rank, kingdom,
 #' classification the backbone stores.
 #'
 #' @param taxon A single higher-taxon name (a genus, family, order, class,
-#'   phylum, or kingdom).
+#'   phylum, or kingdom). On a backbone that stores parent links (`"eurosl"`)
+#'   any accepted taxon works, including an aggregate
+#'   (`"Achillea millefolium agg."`) or a section.
 #' @param backbone A single backbone name or a `taxify_backend` object. `NULL`
 #'   (default) uses the highest-priority installed backbone; name one that
 #'   stores the higher ranks (e.g. `"col"`) to reach above genus.
@@ -226,7 +246,8 @@ collect_descendants <- function(taxon, backbone, target_rank, kingdom,
 #'   `rank`, `kingdom_group` (the coarse kingdom, as in [taxify()] output),
 #'   `family`, `genus`, `taxon_id`, `parent`, `parent_rank`, `backbone`. Empty
 #'   when `taxon` is not found, its rank is one the backbone does not store as a
-#'   column (e.g. subfamily, tribe), or it has no descendants at `downto`.
+#'   column (e.g. subfamily, tribe) and the backbone stores no parent links, or
+#'   it has no descendants at `downto`.
 #'
 #' @seealso [upstream()] for the
 #'   ancestors, [taxify()], [synonyms()].
