@@ -1,3 +1,14 @@
+# taxify 0.9.1
+
+## Data
+
+* COL XR moves to `colxr-2026.11` (COL26.11 XR). The `colxr-2026.09` build
+  carried no kingdom, family or genus on any row, so COL XR matches came back
+  without a family or kingdom and fuzzy matching had no genus to block on
+  (gcol33/taxifydb#63). Its citation now carries the COL26.11 XR DOI.
+* Genus register and backend coverage re-cut over it (2026.11): 507,864
+  genera, 1,730 of them without a kingdom.
+
 # taxify 0.9.0
 
 ## New features
