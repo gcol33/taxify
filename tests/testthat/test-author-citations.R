@@ -65,3 +65,58 @@ test_that("the author of an all-caps name resolves a homonym as the mixed-case o
   expect_equal(r$accepted_name,
                c(rep("Pinus sylvestris", 3L), rep("Cunninghamia lanceolata", 2L)))
 })
+
+test_that("the citation is that of the lowest-rank epithet", {
+  x <- c("Poa annua L. subsp. exilis",
+         "Poa annua L. subsp. exilis (Tomm.) Murb.",
+         "Poa pratensis L. subsp. angustifolia (L.) Dumort.",
+         "Poa annua L. var. reptans Hausskn.",
+         "Rosa canina L. f. alba Mill.",
+         "Poa annua L.",
+         "PINUS ABIES VAR. ALBA MILL.")
+  p <- parse_name(x)
+  expect_equal(p$authorship,
+               c(NA, "(Tomm.) Murb.", "(L.) Dumort.", "Hausskn.", "Mill.",
+                 "L.", "MILL."))
+  expect_equal(p$infrasp_epithet,
+               c("exilis", "exilis", "angustifolia", "reptans", "alba", NA,
+                 "alba"))
+  expect_equal(parse_authorship_vec(x), p$authorship)
+})
+
+test_that("an informal designation is not a citation", {
+  x <- c("Rosa sp. 1", "Rosa sp1", "Carex indet. A", "Carex nov. sp.",
+         "Malus domestica cv. Gala", "Rosa sp. Kenya", "Quercus robur 2")
+  p <- parse_name(x)
+  expect_true(all(is.na(p$authorship)))
+  # A cultivar marker is reported as the rank of the name, not as a qualifier.
+  expect_equal(p$qualifier, c("sp.", "sp.", "indet.", "sp.", NA, "sp.", NA))
+  expect_equal(p$infrasp_rank, c(rep(NA, 4L), "cv.", NA, NA))
+  expect_equal(p$canonical,
+               c("Rosa", "Rosa", "Carex", "Carex", "Malus domestica", "Rosa",
+                 "Quercus robur"))
+})
+
+test_that("a citation keeps its initials, filius, connectives and brackets", {
+  x <- c("Bembix carinata F. Smith, 1856",
+         "Pinus sylvestris L. f.",
+         "Psychotria penangensis Hook.f.",
+         "Saxifraga angustifolia Haller f. ex Gaudin",
+         "Bulla vesicaria (Lightfoot), 1786",
+         "Phanera involucellata (Kurz) de Wit",
+         "Tylosema (Schweinf.) Torre & Hillc.",
+         "Picea abies (L.) H.Karst.",
+         "Begonia andersonii hort.",
+         "Quercus cf. robur L.",
+         "Rubus fruticosus L. agg.")
+  expect_equal(parse_name(x)$authorship,
+               c("F. Smith, 1856", "L. f.", "Hook.f.", "Haller f. ex Gaudin",
+                 "(Lightfoot), 1786", "(Kurz) de Wit",
+                 "(Schweinf.) Torre & Hillc.", "(L.) H.Karst.", "hort.", "L.",
+                 "L."))
+})
+
+test_that("a hybrid formula and an empty name carry no citation", {
+  p <- parse_name(c("Salix alba L. \u00d7 Salix fragilis L.", NA, ""))
+  expect_true(all(is.na(p$authorship)))
+})

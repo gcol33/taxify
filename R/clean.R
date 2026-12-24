@@ -3,27 +3,6 @@
 # Runs on the user's input vector (small), not the backbone (large).
 # The backbone is already clean \u2014 this prepares user names for matching.
 
-# Qualifier patterns: determination (cf., aff., nr.), sensu/aggregate (s.l.,
-# s.str., s.s., agg., coll.), open nomenclature (sp., spp., indet., nov.), and
-# the infraspecific ranks (subsp./ssp./nssp., var., f./fo./forma, subvar.,
-# subf., convar., notho- variants, cv., f.sp., pv.). Every spelling folds to one
-# canonical token via .qualifier_canon_map below. The trailing `(?=\s|$)` makes
-# each token match only as a whole trailing word, never inside an epithet.
-# Match qualifier + optional trailing period, followed by space or end.
-.qualifier_pattern <- paste0(
-  "\\b(",
-  paste(
-    c("cf", "aff", "nr", "s\\.l", "s\\.str", "sp", "spp", "species",
-      "subsp", "subspecies", "nssp", "ssp", "nothosubsp", "nothossp",
-      "var", "nothovar", "nvar", "subvar", "convar",
-      "f", "fo", "forma", "subf", "subforma",
-      "cv", "indet", "nov", "pv", "gr", "group",
-      "auct", "sensu", "non", "nec", "vel", "agg", "aggr", "sect"),
-    collapse = "|"
-  ),
-  ")\\.?(?=\\s|$)"
-)
-
 # The ICN infraspecific ranks, which are part of a name rather than a qualifier
 # on it. Raw spelling (lowercased, period dropped) -> the form the name keeps.
 # Backbones render the notho- ranks in full, so those keep their own token; the
@@ -42,18 +21,37 @@
 .infra_rank_token_pattern <- paste0(
   "^(", paste(names(.infra_rank_canon), collapse = "|"), ")\\.?$")
 
-# The open-nomenclature, determination and sensu qualifiers: `.qualifier_pattern`
-# without the infraspecific ranks, which clean_names() keeps in the name.
-.nonrank_qualifier_pattern <- paste0(
-  "\\b(",
-  paste(
-    c("cf", "aff", "nr", "s\\.l", "s\\.str", "sp", "spp", "species",
-      "cv", "indet", "nov", "pv", "gr", "group",
-      "auct", "sensu", "non", "nec", "vel", "agg", "aggr", "sect"),
-    collapse = "|"
-  ),
-  ")\\.?(?=\\s|$)"
-)
+# Qualifier spellings (regex alternatives): determination (cf., aff., nr.),
+# sensu/aggregate (s.l., s.str., agg.), open nomenclature (sp., spp., spec.,
+# indet., nov.), and the infraspecific ranks (subsp./ssp./nssp., var.,
+# f./fo./forma, subvar., subf., convar., notho- variants, cv., pv.). Every
+# spelling folds to one canonical token via .qualifier_canon_map below.
+.qualifier_spellings <- c(
+  "cf", "aff", "nr", "s\\.l", "s\\.str", "sp", "spp", "spec", "species",
+  "subsp", "subspecies", "nssp", "ssp", "nothosubsp", "nothossp",
+  "var", "nothovar", "nvar", "subvar", "convar",
+  "f", "fo", "forma", "subf", "subforma",
+  "cv", "indet", "nov", "pv", "gr", "group",
+  "auct", "sensu", "non", "nec", "vel", "agg", "aggr", "sect")
+
+#' Regex matching any of a set of qualifier spellings as a whole word
+#'
+#' The spelling, an optional trailing period, then a space or the end of the
+#' string, so a spelling never matches inside an epithet.
+#'
+#' @param spellings Character vector of regex alternatives.
+#' @return A PCRE pattern string.
+#' @noRd
+qualifier_word_pattern <- function(spellings) {
+  paste0("\\b(", paste(spellings, collapse = "|"), ")\\.?(?=\\s|$)")
+}
+
+.qualifier_pattern <- qualifier_word_pattern(.qualifier_spellings)
+
+# The open-nomenclature, determination and sensu qualifiers: every spelling
+# that is not an infraspecific rank, which clean_names() keeps in the name.
+.nonrank_qualifier_pattern <- qualifier_word_pattern(
+  setdiff(.qualifier_spellings, names(.infra_rank_canon)))
 
 # Parenthesized authorship: (L.), (Aiton) etc.
 .author_parens_pattern <- "\\([A-Z][a-z\u00e9.&\\s]*\\)"
@@ -68,6 +66,9 @@
 # An all-lowercase word: reads the name's case regime and spots a Capitalized
 # trailing author in an otherwise-lowercase name.
 .lower_word_pattern <- "^[a-z\u00df-\u00ff-]+$"
+# Lowercase words that join the authors of a citation ("Mill. ex Loud.",
+# "Hook. et Arn.", "Kuntze in Engl.") and are never an epithet.
+.citation_connectives <- c("ex", "et", "in", "and", "apud")
 
 #' Drop the question marks that flag a doubtful determination
 #'
@@ -84,7 +85,42 @@ drop_doubt_marks <- function(x) {
   gsub("(?<!\\S)\\?+|\\?+(?!\\S)", " ", x, perl = TRUE)
 }
 
-#' Strip authorship from a cleaned name, keeping its rank markers (token-based)
+# ---- Lexing marks ----
+#
+# clean_names() does not delete the parts of a name it sets aside (qualifiers,
+# parenthesized authors); it replaces them with marked tokens, so one token
+# walk (split_name_authorship()) can read both the name and the author
+# citation off the same string. Control characters cannot occur in a name.
+.lex_qualifier   <- "\x01"  # a qualifier ("cf.", "agg.", "auct.")
+.lex_designation <- "\x02"  # a qualifier that opens an informal designation
+.lex_paren       <- "\x03"  # prefix of a parenthesized author held as one token
+.lex_space       <- "\x04"  # a space inside such a parenthesized author
+.lex_marks_class <- "[\x01-\x04]"
+
+#' Hold simple parenthesized authors as single marked tokens
+#'
+#' "(L.)" and "(Aiton ex Sm.)" become one token each, prefixed with
+#' `.lex_paren`, so the token walk can step over them when it reads the name
+#' and still return them as part of the citation.
+#'
+#' @param s Character vector.
+#' @return `s` with every match of `.author_parens_pattern` marked.
+#' @noRd
+mark_paren_authors <- function(s) {
+  hit <- grepl(.author_parens_pattern, s, perl = TRUE)
+  if (!any(hit)) return(s)
+  out <- gsub(paste0("(", .author_parens_pattern, ")"),
+              paste0(" ", .lex_paren, "\\1 "), s[hit], perl = TRUE)
+  # One pass replaces one inner space per parenthesis.
+  inner <- paste0("(", .lex_paren, "\\([^)\\s]*)\\s")
+  while (any(grepl(inner, out, perl = TRUE))) {
+    out <- gsub(inner, paste0("\\1", .lex_space), out, perl = TRUE)
+  }
+  s[hit] <- out
+  s
+}
+
+#' Split a lexed name into the name and its author citation (token-based)
 #'
 #' The specific epithet is the token immediately after the genus and is kept
 #' whatever its case, so a Title-Case or all-caps legacy binomial ("Quercus
@@ -102,72 +138,142 @@ drop_doubt_marks <- function(x) {
 #' is kept, in its canonical spelling (`ssp.` and `Var.` become `subsp.` and
 #' `var.`), and it ends any author citation before it, so "Poa annua L. subsp.
 #' exilis" keeps its subspecies. A marker with no epithet after it is not a
-#' rank (the "f." of "L. f." is filius). After an author only a marker resumes
-#' the name, so the lowercase particles of a citation ("ex", "de") are dropped.
-#' Parenthesized authorship is removed by the caller beforehand.
+#' rank (the "f." of "L. f." is filius), and neither is one followed by a
+#' citation connective ("Hallier f. ex Koord."). After an author only a marker
+#' resumes the name, so the lowercase particles of a citation ("ex", "de") are
+#' dropped.
 #'
-#' @param s Character vector (already qualifier- and parenthesized-author-
-#'   stripped).
-#' @return A list: `name`, `s` with authorship removed and rank markers
-#'   canonicalized; `infra_rank`, the base rank of the lowest marker kept
-#'   (`"subsp."`, `"var."`, `"f."`, ...), `NA` where none.
+#' Marked tokens (see the lexing marks) are not part of the name. Qualifiers
+#' are stepped over. A parenthesized author is stepped over too, and opens a
+#' citation: after the specific epithet only a rank marker resumes the name
+#' ("Phanera involucellata (Kurz) de Wit"), and between the genus and a
+#' Capitalized token it leaves a genus with its authors ("Tylosema (Schweinf.)
+#' Torre & Hillc."), where before a lowercase epithet it is a subgenus
+#' ("Bombus (Pyrobombus) pratorum").
+#'
+#' The citation is what follows the last token of the name, so it is the
+#' authorship of the lowest-rank epithet: "Poa annua L. subsp. exilis (Tomm.)
+#' Murb." gives "(Tomm.) Murb.", and the "L." of the species, like a subgenus
+#' in parentheses, is in neither part. Qualifier tokens are left out of it,
+#' as is a rank marker that is neither a filius "f." after an author nor the
+#' initial "F." before one ("F. Smith, 1856"). A citation holds an uppercase
+#' letter or a lowercase abbreviation ("hort.", "ined."); a remainder with
+#' neither (a stray number) names no author.
+#'
+#' Both parts end at a designation mark: what follows "sp.", "indet." or "cv."
+#' is a number, a letter or a cultivar name ("Rosa sp. 1", "Carex sp. Kenya",
+#' "Malus domestica cv. Gala"), neither an epithet nor a citation.
+#'
+#' @param s Character vector lexed by `clean_names()`.
+#' @return A list: `name`, the name with rank markers canonicalized;
+#'   `infra_rank`, the base rank of the lowest marker kept (`"subsp."`,
+#'   `"var."`, `"f."`, ...), `NA` where none; `authorship`, the author
+#'   citation, `NA` where none.
 #' @noRd
-strip_trailing_authorship <- function(s) {
-  out  <- s
-  rank <- rep(NA_character_, length(s))
-  # Trim so the split yields no leading/trailing empty tokens, then tokenize
-  # once. A basionym author that slipped past the parenthesized-author strip
-  # (internal capital, e.g. "(Siebold & Zucc.)") is caught here too.
-  toks_list <- strsplit(trimws(s), "\\s+", perl = TRUE)
-  lens <- lengths(toks_list)
-  multi <- which(lens >= 2L)
-  if (length(multi) == 0L) return(list(name = out, infra_rank = rank))
+split_name_authorship <- function(s) {
+  n    <- length(s)
+  name <- rep(NA_character_, n)
+  rank <- rep(NA_character_, n)
+  auth <- rep(NA_character_, n)
+  ok <- which(!is.na(s))
+  if (length(ok) == 0L) {
+    return(list(name = name, infra_rank = rank, authorship = auth))
+  }
 
-  # Vectorized token tests over every token in the multi-token names.
-  flat     <- unlist(toks_list[multi], use.names = FALSE)
+  # Tokenize once; every token test runs vectorized over the flat tokens.
+  toks_list <- strsplit(trimws(s[ok]), "\\s+", perl = TRUE)
+  lens   <- lengths(toks_list)
+  flat   <- unlist(toks_list, use.names = FALSE)
+  ends   <- cumsum(lens)
+  starts <- ends - lens + 1L
+  mark     <- substr(flat, 1L, 1L)
+  stepped  <- mark %in% c(.lex_qualifier, .lex_designation, .lex_paren)
   is_word  <- grepl(.epithet_word_pattern, flat, perl = TRUE)
   is_lower <- grepl(.lower_word_pattern, flat, perl = TRUE)
   is_rank  <- grepl(.infra_rank_token_pattern, flat, perl = TRUE,
                     ignore.case = TRUE)
-  ends   <- cumsum(lens[multi])
-  starts <- ends - lens[multi] + 1L
+  is_conn  <- tolower(flat) %in% .citation_connectives
+  is_filius  <- grepl("^f\\.?$", flat, perl = TRUE, ignore.case = TRUE)
+  is_initial <- flat == "F."
+  n_paren  <- cumsum(mark == .lex_paren)
 
-  for (k in seq_along(multi)) {
-    i <- multi[k]
-    b <- starts[k]                       # flat index of this name's token 1
-    L <- lens[i]
-    toks <- toks_list[[i]]
-    if (!is_word[b + 1L]) {              # token 2 is not an epithet: a genus
-      out[i] <- toks[1L]
+  # A bare genus or binomial of plain words is its own name and has no
+  # citation; only the other names need the token walk.
+  has  <- lens > 0L
+  name[ok[!has]] <- ""
+  bare <- has & lens <= 2L & !stepped[starts] & !stepped[ends] &
+    (lens == 1L | is_word[ends])
+  two  <- bare & lens == 2L
+  name[ok[bare & !two]] <- flat[starts[bare & !two]]
+  name[ok[two]] <- paste(flat[starts[two]], flat[ends[two]])
+
+  for (k in which(has & !bare)) {
+    i <- ok[k]
+    # The tokens up to the first designation mark; of those, the name's own.
+    all_idx <- starts[k]:ends[k]
+    cut <- match(.lex_designation, mark[all_idx])
+    if (!is.na(cut)) all_idx <- all_idx[seq_len(cut - 1L)]
+    vis <- all_idx[!stepped[all_idx]]
+    L <- length(vis)
+    if (L == 0L) {
+      name[i] <- ""
       next
     }
-    kept <- toks[1:2]
-    regime_lower <- is_lower[b + 1L]
-    in_author <- FALSE
-    j <- 3L
-    while (j <= L) {
-      tj <- b + j - 1L
-      if (is_rank[tj] && j < L && is_word[tj + 1L] &&
-          (!regime_lower || is_lower[tj + 1L])) {
-        mk   <- unname(.infra_rank_canon[gsub(".", "", tolower(toks[j]),
-                                              fixed = TRUE)])
-        kept <- c(kept, mk, toks[j + 1L])
-        rank[i] <- if (mk %in% names(.infra_rank_base))
-          unname(.infra_rank_base[mk]) else mk
-        in_author <- FALSE
-        j <- j + 2L
-        next
+    # Token 2 is not an epithet (author-shaped, or Capitalized after a
+    # parenthesized author): a genus.
+    if (L == 1L || !is_word[vis[2L]] ||
+        (!is_lower[vis[2L]] && n_paren[vis[2L]] > n_paren[vis[1L]])) {
+      kept <- flat[vis[1L]]
+      last <- vis[1L]
+    } else {
+      kept <- flat[vis[1:2]]
+      last <- vis[2L]
+      regime_lower <- is_lower[vis[2L]]
+      in_author <- FALSE
+      j <- 3L
+      while (j <= L) {
+        tj <- vis[j]
+        if (n_paren[tj] > n_paren[vis[j - 1L]]) in_author <- TRUE
+        if (is_rank[tj] && j < L && is_word[vis[j + 1L]] &&
+            !is_conn[vis[j + 1L]] &&
+            (!regime_lower || is_lower[vis[j + 1L]])) {
+          mk   <- unname(.infra_rank_canon[gsub(".", "", tolower(flat[tj]),
+                                                fixed = TRUE)])
+          kept <- c(kept, mk, flat[vis[j + 1L]])
+          last <- vis[j + 1L]
+          rank[i] <- if (mk %in% names(.infra_rank_base))
+            unname(.infra_rank_base[mk]) else mk
+          in_author <- FALSE
+          j <- j + 2L
+          next
+        }
+        if (!is_word[tj] || is_conn[tj] || (regime_lower && !is_lower[tj])) {
+          in_author <- TRUE
+        } else if (!in_author) {
+          kept <- c(kept, flat[tj])
+          last <- tj
+        }
+        j <- j + 1L
       }
-      if (!is_word[tj] || (regime_lower && !is_lower[tj])) {
-        in_author <- TRUE
-      } else if (!in_author) {
-        kept <- c(kept, toks[j])
-      }
-      j <- j + 1L
     }
-    out[i] <- paste(kept, collapse = " ")
+    name[i] <- paste(kept, collapse = " ")
+
+    tail_idx <- all_idx[all_idx > last & mark[all_idx] != .lex_qualifier]
+    if (length(tail_idx)) {
+      pos      <- seq_along(tail_idx)
+      filius   <- is_filius[tail_idx] & pos > 1L
+      initial  <- is_initial[tail_idx] & pos < length(tail_idx)
+      tail_idx <- tail_idx[!is_rank[tail_idx] | filius | initial]
+      if (length(tail_idx)) auth[i] <- paste(flat[tail_idx], collapse = " ")
+    }
   }
-  list(name = out, infra_rank = rank)
+
+  # Marking a parenthesized author set it apart from a comma that followed it.
+  auth <- chartr(.lex_space, " ", gsub(.lex_paren, "", auth, fixed = TRUE))
+  auth <- gsub(") ,", "),", auth, fixed = TRUE)
+  names_author <- grepl("[[:upper:]]|[[:lower:]]\\.", auth)
+  auth[!is.na(auth) & !names_author] <- NA_character_
+  list(name = name, infra_rank = rank, authorship = auth)
 }
 
 
@@ -214,7 +320,7 @@ infra_key_variants <- function(cleaned) {
   cf      = "cf.",   aff   = "aff.",   nr = "nr.",
   agg     = "agg.",  aggr  = "agg.",
   sl      = "s.l.",  sstr  = "s.str.",
-  sp      = "sp.",   spp   = "sp.",   species = "sp.",
+  sp      = "sp.",   spp   = "sp.",   spec = "sp.",   species = "sp.",
   sect    = "sect.",
   # infraspecific ranks; notho- and spelled-out variants fold to the base rank
   subsp   = "subsp.", subspecies = "subsp.", ssp = "subsp.", nssp = "subsp.",
@@ -232,16 +338,33 @@ infra_key_variants <- function(cleaned) {
 # Canonical tokens denoting an aggregate / sensu-lato concept.
 .aggregate_tokens <- c("agg.", "s.l.")
 
+# Canonical tokens after which the rest of a name is an informal designation
+# (the number or letter of an undetermined species, a cultivar name) and never
+# an author citation: "Rosa sp. 1", "Carex indet. A", "Malus domestica cv.
+# Gala".
+.designation_tokens <- c("sp.", "indet.", "cv.")
+.designation_qualifier_pattern <- qualifier_word_pattern(
+  names(.qualifier_canon_map)[.qualifier_canon_map %in% .designation_tokens])
+
+# An undetermined-species marker written against its number ("sp1", "sp.2",
+# "spec.3"): the marker, to be set apart from the number.
+.glued_species_number_pattern <- "\\b(sp|spp|spec)\\.?(?=[0-9])"
+
 # Multi-word and spaced concept markers, stripped before single-token parsing
 # (the single-token pass would otherwise mangle "sensu lato" into "sensu", or
 # split "f. sp." into a bare forma "f." plus a species "sp.").
 # Order: s.str. before s.l. so "s. str." is never partly eaten by the s.l. rule.
+# "nov. sp." / "n. sp." is "sp. nov." in the other word order: an undetermined
+# species, recorded as "sp." like the forward form (whose "sp." comes first
+# and is recorded by the single-token pass).
 .concept_multiword <- list(
   list(pat = "\\s*\\b(sensu\\s+stricto|s\\.\\s*str(?:ict)?\\.?|s\\.\\s*s\\.?)(?=\\s|$)",
        canon = "s.str."),
   list(pat = "\\s*\\b(sensu\\s+lato|s\\.\\s*l(?:at)?\\.?|coll\\.(?:\\s*sp\\.?)?)(?=\\s|$)",
        canon = "s.l."),
-  list(pat = "\\s*\\b(f\\.\\s*sp\\.?)(?=\\s|$)", canon = "f.sp.")
+  list(pat = "\\s*\\b(f\\.\\s*sp\\.?)(?=\\s|$)", canon = "f.sp."),
+  list(pat = "\\s*\\b((?:nov\\.\\s*|nov\\s+|n\\.\\s*)sp(?:ec)?\\.?)(?=\\s|$)",
+       canon = "sp.")
 )
 
 #' Canonicalize a raw qualifier token to its display form
@@ -366,11 +489,13 @@ normalize_aggregate_name <- function(name, rank = NULL) {
 #'   canonically spelled), `is_hybrid`, `qualifier` (canonical token),
 #'   `qualifier_position` (`"genus"`/`"species"`), `infra_rank` (base rank of
 #'   the lowest infraspecific marker, or `NA`), `is_aggregate` (internal concept
-#'   flag), `genus_only`, `hybrid_name`, `genus_abbrev`.
+#'   flag), `genus_only`, `hybrid_name`, `genus_abbrev`, `authorship` (the
+#'   author citation of the lowest-rank epithet, `NA` where the name carries
+#'   none; see `split_name_authorship()`).
 #' @noRd
 clean_names <- function(x) {
   n <- length(x)
-  s <- trimws(drop_doubt_marks(x))
+  s <- trimws(drop_doubt_marks(gsub(.lex_marks_class, " ", x, perl = TRUE)))
   na_mask <- is.na(s) | !nzchar(s)
 
   # Normalize common mojibake
@@ -418,15 +543,22 @@ clean_names <- function(x) {
     }
   }
 
+  s <- gsub(.glued_species_number_pattern, "\\1. ", s, perl = TRUE)
+
   # Multi-word / spaced concept markers (s.l., s.str., sensu lato/stricto),
-  # stripped first so the single-token pass never sees "sensu"/"lato" alone.
+  # marked first so the single-token pass never sees "sensu"/"lato" alone. The
+  # first marker found is the one recorded; every occurrence is marked.
   for (mw in .concept_multiword) {
-    mw_hit <- is.na(qualifier) & grepl(mw$pat, s, perl = TRUE, ignore.case = TRUE)
-    if (any(mw_hit)) {
-      qualifier[mw_hit] <- mw$canon
-      qpos[mw_hit]      <- "species"
-      s[mw_hit] <- sub(mw$pat, "", s[mw_hit], perl = TRUE, ignore.case = TRUE)
-    }
+    mw_hit <- grepl(mw$pat, s, perl = TRUE, ignore.case = TRUE)
+    mw_hit[is.na(mw_hit)] <- FALSE
+    if (!any(mw_hit)) next
+    mw_new <- mw_hit & is.na(qualifier)
+    qualifier[mw_new] <- mw$canon
+    qpos[mw_new]      <- "species"
+    mw_mark <- if (mw$canon %in% .designation_tokens) .lex_designation
+               else .lex_qualifier
+    s[mw_hit] <- gsub(mw$pat, paste0(" ", mw_mark, " "), s[mw_hit],
+                      perl = TRUE, ignore.case = TRUE)
   }
 
   # Single-token qualifiers: grepl locates matches, regexpr only on those strings.
@@ -443,17 +575,17 @@ clean_names <- function(x) {
 
   is_aggregate <- !is.na(qualifier) & qualifier %in% .aggregate_tokens
 
-  # Strip qualifiers
-  s <- gsub(.nonrank_qualifier_pattern, " ", s, perl = TRUE)
-
-  # Strip parenthesized authorship
-  s <- gsub(.author_parens_pattern, " ", s, perl = TRUE)
-
-  # Strip authorship (token-based; never consumes the epithet), keeping and
-  # canonicalizing the infraspecific rank markers
-  sa <- strip_trailing_authorship(s)
+  # Mark the qualifiers and the parenthesized authors, then split the name
+  # from its author citation in one token walk (never consumes the epithet;
+  # keeps and canonicalizes the infraspecific rank markers).
+  s <- gsub(.designation_qualifier_pattern, paste0(" ", .lex_designation, " "),
+            s, perl = TRUE)
+  s <- gsub(.nonrank_qualifier_pattern, paste0(" ", .lex_qualifier, " "), s,
+            perl = TRUE)
+  sa <- split_name_authorship(mark_paren_authors(s))
   s <- sa$name
   infra_rank <- sa$infra_rank
+  authorship <- sa$authorship
 
   # Strip remaining brackets and numbers
   s <- gsub("\\([^)]*\\)", " ", s)
@@ -517,6 +649,8 @@ clean_names <- function(x) {
   qualifier[na_mask] <- NA_character_
   qpos[na_mask] <- NA_character_
   infra_rank[na_mask | formula_mask] <- NA_character_
+  # A two-parent cross is not a single taxon and carries no one citation.
+  authorship[na_mask | formula_mask] <- NA_character_
   is_aggregate[na_mask] <- FALSE
   genus_only[na_mask] <- FALSE
   hybrid_name[na_mask] <- NA_character_
@@ -534,6 +668,7 @@ clean_names <- function(x) {
     genus_only         = genus_only,
     hybrid_name        = hybrid_name,
     genus_abbrev       = genus_abbrev,
+    authorship         = authorship,
     stringsAsFactors   = FALSE
   )
 }

@@ -68,76 +68,17 @@
 
 #' Capture the authorship of a taxonomic name (vectorized)
 #'
-#' Returns the authorship string a name carries -- the part the cleaning
-#' pipeline strips before matching. Uses the same parenthesized- and
-#' trailing-author patterns as `clean_names()`, so what this captures is exactly
-#' what matching discards. Qualifiers (including infraspecific rank markers) and
-#' hybrid signs are removed first so they are never mistaken for an author.
-#'
-#' Trailing authorship is captured (`(L.) H.Karst.`); an author interleaved
-#' before an infraspecific marker (`Poa pratensis L. subsp. angustifolia`) is
-#' not fully separated -- the trailing combination author wins. This is the
-#' shape that distinguishes homonyms, which is what the authorship tiebreak in
-#' matching needs.
+#' The author citation `clean_names()` sets aside when it reads the name: the
+#' authorship of the lowest-rank epithet (`(L.) H.Karst.`; `(Tomm.) Murb.` for
+#' `Poa annua L. subsp. exilis (Tomm.) Murb.`). This is the citation a backbone
+#' stores for the name, which is what the authorship tiebreak in matching
+#' compares it with.
 #'
 #' @param x Character vector of names.
 #' @return Character vector of authorship strings; `NA` where none is present.
 #' @noRd
 parse_authorship_vec <- function(x) {
-  n <- length(x)
-  s <- trimws(drop_doubt_marks(as.character(x)))
-  na_in <- is.na(x) | !nzchar(s)
-
-  # Normalize the multiplication-sign mojibake clean_names() also handles, then
-  # drop hybrid signs so a nothotaxon marker is never read as an author.
-  s <- gsub("\u00c3\u0097", "\u00d7", s, fixed = TRUE)
-  s <- gsub("\u00c3\u2014", "\u00d7", s, fixed = TRUE)
-  s <- gsub("\u00d7", " ", s, fixed = TRUE)
-  s <- gsub("(^|\\s)[xX](\\s|$)", " ", s, perl = TRUE)
-
-  # Leading determination prefix (Cf./Aff.) qualifies the genus, not an author.
-  s <- sub("^(cf|aff)\\b\\.?\\s+", "", s, perl = TRUE, ignore.case = TRUE)
-
-  # Strip every qualifier token (open-nomenclature + infraspecific rank
-  # markers) so "var."/"subsp." are not seen as authors.
-  for (mw in .concept_multiword) {
-    s <- gsub(mw$pat, " ", s, perl = TRUE, ignore.case = TRUE)
-  }
-  s <- gsub(.qualifier_pattern, " ", s, perl = TRUE)
-  s <- gsub("\\s+", " ", trimws(s))
-
-  # The specific epithet is the token after the genus whatever its case, the
-  # reading strip_trailing_authorship() gives it, so the epithet of an all-caps
-  # or Title-Case legacy binomial ("PINUS ABIES L.") is never read as the
-  # author. From the third token on, the citation starts at the first token that
-  # is not an epithet: in a lowercase name any token carrying an uppercase
-  # letter, a period, a bracket, or "&"; in an upper/Title-case name, where case
-  # cannot separate the two, only a token carrying a period, a bracket, a digit
-  # or "&". Everything from there to the end is the citation, which captures
-  # multi-word and internal-capital authors ("(L.) H.Karst.", "(Siebold &
-  # Zucc.) Carriere"). A genus followed directly by an author-shaped token
-  # ("Rosa L.") has no epithet and the citation starts at token two. A trailing
-  # author interleaved before an infraspecific marker is the known limit
-  # (documented in the roxygen).
-  out <- vapply(seq_len(n), function(i) {
-    if (na_in[i]) return(NA_character_)
-    toks <- strsplit(s[i], " ", fixed = TRUE)[[1L]]
-    toks <- toks[nzchar(toks)]
-    if (length(toks) < 2L) return(NA_character_)
-    is_word  <- grepl(.epithet_word_pattern, toks, perl = TRUE)
-    is_lower <- grepl(.lower_word_pattern, toks, perl = TRUE)
-    start <- NA_integer_
-    if (!is_word[2L]) {
-      start <- 2L
-    } else if (length(toks) >= 3L) {
-      later  <- 3:length(toks)
-      author <- if (is_lower[2L]) !is_lower[later] else !is_word[later]
-      if (any(author)) start <- later[which(author)[1L]]
-    }
-    if (is.na(start)) return(NA_character_)
-    paste(toks[start:length(toks)], collapse = " ")
-  }, character(1L))
-  out
+  clean_names(as.character(x))$authorship
 }
 
 
@@ -186,8 +127,11 @@ normalize_authorship <- function(x) {
 #'   \item{infrasp_rank}{The infraspecific rank marker (`"subsp."`, `"var."`,
 #'     `"f."`, ...) when the name has one, else `NA`.}
 #'   \item{infrasp_epithet}{The infraspecific epithet, else `NA`.}
-#'   \item{authorship}{The authorship the name carries (trailing form, e.g.
-#'     `"(L.) H.Karst."`), or `NA`.}
+#'   \item{authorship}{The author citation of the lowest-rank epithet
+#'     (`"(L.) H.Karst."`; `"(Tomm.) Murb."` for `"Poa annua L. subsp. exilis
+#'     (Tomm.) Murb."`, whose species author is not reported), or `NA`. What
+#'     follows `sp.`, `indet.` or `cv.` (the number of an undetermined species,
+#'     a cultivar name) is not a citation.}
 #'   \item{qualifier}{Any open-nomenclature / uncertainty qualifier (`"cf."`,
 #'     `"aff."`, `"sp."`, `"agg."`, `"s.l."`, ...), canonicalized, or `NA`.
 #'     Infraspecific rank markers are reported in `infrasp_rank`, not here.}
@@ -259,7 +203,6 @@ parse_name <- function(x, code = c("taxon", "syntaxon")) {
   if (n == 0L) return(empty)
 
   cl   <- clean_names(x)
-  auth <- parse_authorship_vec(x)
   canon <- cl$cleaned
 
   # An ICN rank stays in the cleaned name and is reported in `infra_rank`; the
@@ -284,8 +227,6 @@ parse_name <- function(x, code = c("taxon", "syntaxon")) {
   qualifier <- ifelse(q_infra, NA_character_, cl$qualifier)
 
   is_formula <- !is.na(cl$hybrid_type) & cl$hybrid_type == "formula"
-  # A two-parent cross is not a single taxon; its author "citation" is spurious.
-  auth[is_formula] <- NA_character_
   rank <- rep(NA_character_, n)
   rank[!is.na(canon) & ntok == 1L] <- "genus"
   rank[!is.na(canon) & ntok >= 2L & !is_infra] <- "species"
@@ -300,7 +241,7 @@ parse_name <- function(x, code = c("taxon", "syntaxon")) {
     specific_epithet = specific_epithet,
     infrasp_rank     = infrasp_rank,
     infrasp_epithet  = infrasp_epithet,
-    authorship       = auth,
+    authorship       = cl$authorship,
     qualifier        = qualifier,
     is_hybrid        = cl$is_hybrid,
     hybrid_type      = cl$hybrid_type,

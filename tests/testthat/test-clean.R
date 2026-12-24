@@ -231,7 +231,8 @@ test_that("clean_names returns correct data.frame", {
   expect_named(df, c("original", "cleaned", "is_hybrid", "hybrid_type",
                      "qualifier", "qualifier_position", "infra_rank",
                      "is_aggregate",
-                     "genus_only", "hybrid_name", "genus_abbrev"))
+                     "genus_only", "hybrid_name", "genus_abbrev",
+                     "authorship"))
   expect_equal(df$original, nms)
   expect_equal(df$cleaned[1L], "Quercus robur")
   expect_equal(df$qualifier[2L], "cf.")
@@ -352,4 +353,58 @@ test_that("clean_names() drops a doubt question mark and keeps the epithet", {
   r <- taxify("Quercus robur?", backbone = "wfo", verbose = FALSE)
   expect_equal(r$matched_name, "Quercus robur")
   expect_equal(r$rank, "species")
+})
+
+test_that("clean_names() reads an undetermined species in every word order", {
+  cases <- c("Carex nov. sp.", "Carex n. sp.", "Carex sp. nov.", "Carex nov sp",
+             "Rosa sp. 1", "Rosa sp1", "Rosa sp.2", "Rosa spec. 3",
+             "Hieracium spec.", "Carex indet. A", "Rosa sp. Kenya")
+  cl <- clean_names(cases)
+  expect_equal(cl$cleaned, sub(" .*", "", cases))
+  expect_equal(cl$qualifier, c(rep("sp.", 9L), "indet.", "sp."))
+  expect_true(all(cl$genus_only))
+  expect_true(all(is.na(cl$authorship)))
+
+  # After a species the marker is recorded and the binomial stays.
+  cl <- clean_names(c("Carex flava sp. nov.", "Malus domestica cv. Gala"))
+  expect_equal(cl$cleaned, c("Carex flava", "Malus domestica"))
+  expect_equal(cl$qualifier, c("sp.", "cv."))
+  expect_false(any(cl$genus_only))
+})
+
+test_that("clean_names() drops the citation between an author's filius and ex", {
+  cl <- clean_names(c("Saxifraga angustifolia Haller f. ex Gaudin",
+                      "Poa \u00d7 coarctata Haller f. ex Gaudin",
+                      "Rosa canina L. f. alba Mill."))
+  expect_equal(cl$cleaned,
+               c("Saxifraga angustifolia", "Poa coarctata", "Rosa canina f. alba"))
+  expect_equal(cl$infra_rank, c(NA, NA, "f."))
+  expect_equal(cl$hybrid_name[2L], "Poa \u00d7 coarctata")
+})
+
+test_that("clean_names() ends the name at a parenthesized author", {
+  cl <- clean_names(c("Phanera cardiophylla (Merr.) de Wit",
+                      "Tsuga (Endl.) Carri\u00e8re",
+                      "Bombus (Pyrobombus) pratorum",
+                      "Piper excelsum subsp. psittacorum (Endl.) de Lange"))
+  expect_equal(cl$cleaned,
+               c("Phanera cardiophylla", "Tsuga", "Bombus pratorum",
+                 "Piper excelsum subsp. psittacorum"))
+})
+
+test_that("clean_names() reads the rank markers of an all-caps name", {
+  cl <- clean_names(c("PINUS ABIES VAR. ALBA MILL.", "QUERCUS X HISPANICA LAM."))
+  expect_equal(tolower(cl$cleaned), c("pinus abies var. alba", "quercus hispanica"))
+  expect_equal(cl$infra_rank, c("var.", NA))
+  expect_equal(cl$is_hybrid, c(FALSE, TRUE))
+  expect_equal(cl$hybrid_type[2L], "nothospecies")
+})
+
+test_that("a bare genus or binomial passes through the token walk unchanged", {
+  x <- c("Quercus", "Quercus robur", "QUERCUS ROBUR", "Quercus Robur", NA, "",
+         "Q. robur")
+  expect_equal(clean_names(x)$cleaned,
+               c("Quercus", "Quercus robur", "QUERCUS robur", "Quercus robur",
+                 NA, NA, "Q. robur"))
+  expect_true(all(is.na(clean_names(x)$authorship)))
 })
