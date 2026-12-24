@@ -345,6 +345,9 @@ test_that("clean_names() drops a doubt question mark and keeps the epithet", {
   expect_equal(clean_names(cases)$cleaned, rep("Quercus robur", 3L))
   # A lone question mark is an empty name.
   expect_true(is.na(clean_names("?")$cleaned))
+  # Inside a word it stands for a lost character and does not split the word.
+  expect_equal(clean_names("Sch?nus nigricans")$cleaned, "Sch?nus nigricans")
+  expect_equal(clean_names("Sch?nus nigricans?")$cleaned, "Sch?nus nigricans")
 
   r <- taxify("Quercus robur?", backbone = "wfo", verbose = FALSE)
   expect_equal(r$matched_name, "Quercus robur")

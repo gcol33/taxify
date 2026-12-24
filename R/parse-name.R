@@ -85,7 +85,7 @@
 #' @noRd
 parse_authorship_vec <- function(x) {
   n <- length(x)
-  s <- trimws(gsub("?", " ", as.character(x), fixed = TRUE))
+  s <- trimws(drop_doubt_marks(as.character(x)))
   na_in <- is.na(x) | !nzchar(s)
 
   # Normalize the multiplication-sign mojibake clean_names() also handles, then

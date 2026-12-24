@@ -69,6 +69,21 @@
 # trailing author in an otherwise-lowercase name.
 .lower_word_pattern <- "^[a-z\u00df-\u00ff-]+$"
 
+#' Drop the question marks that flag a doubtful determination
+#'
+#' A question mark at the edge of a token ("Quercus robur?", "Quercus ?robur",
+#' "Quercus ? robur") marks doubt and is replaced by a space: left on the
+#' epithet it makes that token author-shaped, and the name would reduce to its
+#' genus. A question mark inside a word ("Sch?nus") stands for a character lost
+#' in transcoding, so it stays and the word remains one token.
+#'
+#' @param x Character vector of names.
+#' @return `x` with token-edge question marks replaced by a space.
+#' @noRd
+drop_doubt_marks <- function(x) {
+  gsub("(?<!\\S)\\?+|\\?+(?!\\S)", " ", x, perl = TRUE)
+}
+
 #' Strip authorship from a cleaned name, keeping its rank markers (token-based)
 #'
 #' The specific epithet is the token immediately after the genus and is kept
@@ -355,10 +370,7 @@ normalize_aggregate_name <- function(name, rank = NULL) {
 #' @noRd
 clean_names <- function(x) {
   n <- length(x)
-  # A question mark flags a doubtful determination ("Quercus robur?",
-  # "Quercus ?robur"). It is dropped before tokenizing: left on the epithet it
-  # makes that token author-shaped, and the name would reduce to its genus.
-  s <- trimws(gsub("?", " ", x, fixed = TRUE))
+  s <- trimws(drop_doubt_marks(x))
   na_mask <- is.na(s) | !nzchar(s)
 
   # Normalize common mojibake
