@@ -43,3 +43,25 @@ test_that("citations of different names do not agree", {
   }
   expect_false(author_citations_agree(NA_character_, "L."))
 })
+
+test_that("the author of an upper- or Title-case binomial is not its epithet", {
+  x <- c("PINUS ABIES L.", "Pinus Abies L.", "PINUS ABIES LOUR.",
+         "QUERCUS ROBUR", "Quercus robur? L.")
+  expect_equal(parse_authorship_vec(x), c("L.", "L.", "LOUR.", NA, "L."))
+
+  p <- parse_name(x)
+  expect_equal(p$specific_epithet,
+               c("abies", "abies", "abies", "robur", "robur"))
+  expect_equal(p$authorship, c("L.", "L.", "LOUR.", NA, "L."))
+})
+
+test_that("the author of an all-caps name resolves a homonym as the mixed-case one does", {
+  x <- c("Pinus abies L.", "PINUS ABIES L.", "Pinus Abies L.",
+         "Pinus abies Lour.", "PINUS ABIES LOUR.")
+  r <- suppressWarnings(taxify(x, backbone = "wfo", verbose = FALSE))
+  expect_equal(r$taxon_id,
+               c("wfo-0000020", "wfo-0000020", "wfo-0000020",
+                 "wfo-0000021", "wfo-0000021"))
+  expect_equal(r$accepted_name,
+               c(rep("Pinus sylvestris", 3L), rep("Cunninghamia lanceolata", 2L)))
+})

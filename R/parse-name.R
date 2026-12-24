@@ -85,7 +85,7 @@
 #' @noRd
 parse_authorship_vec <- function(x) {
   n <- length(x)
-  s <- trimws(as.character(x))
+  s <- trimws(gsub("?", " ", as.character(x), fixed = TRUE))
   na_in <- is.na(x) | !nzchar(s)
 
   # Normalize the multiplication-sign mojibake clean_names() also handles, then
@@ -106,22 +106,33 @@ parse_authorship_vec <- function(x) {
   s <- gsub(.qualifier_pattern, " ", s, perl = TRUE)
   s <- gsub("\\s+", " ", trimws(s))
 
-  # Authorship is everything from the first token that is not a lowercase Latin
-  # epithet: the genus (token 1) is skipped, epithets are all-lowercase, and the
-  # first token carrying an uppercase letter, a period, a bracket, or "&" starts
-  # the author citation. This captures multi-word and internal-capital authors
-  # ("(L.) H.Karst.", "(Siebold & Zucc.) Carriere") that a single trailing-token
-  # rule cannot. A trailing author interleaved before an infraspecific marker is
-  # the known limit (documented in the roxygen).
-  is_epithet <- function(tok) grepl("^[a-z\u00df-\u00ff-]+$", tok)
+  # The specific epithet is the token after the genus whatever its case, the
+  # reading strip_trailing_authorship() gives it, so the epithet of an all-caps
+  # or Title-Case legacy binomial ("PINUS ABIES L.") is never read as the
+  # author. From the third token on, the citation starts at the first token that
+  # is not an epithet: in a lowercase name any token carrying an uppercase
+  # letter, a period, a bracket, or "&"; in an upper/Title-case name, where case
+  # cannot separate the two, only a token carrying a period, a bracket, a digit
+  # or "&". Everything from there to the end is the citation, which captures
+  # multi-word and internal-capital authors ("(L.) H.Karst.", "(Siebold &
+  # Zucc.) Carriere"). A genus followed directly by an author-shaped token
+  # ("Rosa L.") has no epithet and the citation starts at token two. A trailing
+  # author interleaved before an infraspecific marker is the known limit
+  # (documented in the roxygen).
   out <- vapply(seq_len(n), function(i) {
     if (na_in[i]) return(NA_character_)
     toks <- strsplit(s[i], " ", fixed = TRUE)[[1L]]
     toks <- toks[nzchar(toks)]
     if (length(toks) < 2L) return(NA_character_)
+    is_word  <- grepl(.epithet_word_pattern, toks, perl = TRUE)
+    is_lower <- grepl(.lower_word_pattern, toks, perl = TRUE)
     start <- NA_integer_
-    for (j in 2:length(toks)) {
-      if (!is_epithet(toks[j])) { start <- j; break }
+    if (!is_word[2L]) {
+      start <- 2L
+    } else if (length(toks) >= 3L) {
+      later  <- 3:length(toks)
+      author <- if (is_lower[2L]) !is_lower[later] else !is_word[later]
+      if (any(author)) start <- later[which(author)[1L]]
     }
     if (is.na(start)) return(NA_character_)
     paste(toks[start:length(toks)], collapse = " ")
