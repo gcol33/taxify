@@ -189,8 +189,11 @@ add_data <- function(x, data,
     }
   }
   if (length(cols) == 0L) {
-    stop("No trait columns to join (data only has the species column)",
-         call. = FALSE)
+    stop(if (is.null(group_col)) {
+      "No trait columns to join (data only has the species column)"
+    } else {
+      "No trait columns to join (data only has the species and group columns)"
+    }, call. = FALSE)
   }
 
   # ---- Match data species through the backbone ----
