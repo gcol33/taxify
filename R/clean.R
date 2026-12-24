@@ -332,6 +332,33 @@ infra_key_variants <- function(cleaned) {
   list(folded = same(folded), notho = same(notho), bare = same(bare))
 }
 
+#' Every ranked rendering of an infraspecific name
+#'
+#' The name's genus and two epithets with each infraspecific rank marker in
+#' turn: "Pinus nigra laricio" and "Pinus nigra var. laricio" both give "Pinus
+#' nigra subsp. laricio", "Pinus nigra f. laricio" and so on.
+#'
+#' @param cleaned Character vector from `clean_names()$cleaned`.
+#' @return A data.frame with `idx`, the position in `cleaned`, and `name`. A
+#'   name without exactly one infraspecific epithet has no rows.
+#' @noRd
+infra_rank_renderings <- function(cleaned) {
+  bare <- infra_key_variants(cleaned)$bare
+  bare <- ifelse(is.na(bare), cleaned, bare)
+  idx  <- grep("^\\S+ [^ .]+ [^ .]+$", bare)
+  markers <- unique(unname(.infra_rank_canon))
+  binomial <- sub(" \\S+$", "", bare[idx])
+  epithet  <- sub("^.* ", "", bare[idx])
+  data.frame(
+    idx  = rep(idx, times = length(markers)),
+    name = paste(rep(binomial, times = length(markers)),
+                 rep(markers, each = length(idx)),
+                 rep(epithet, times = length(markers)),
+                 recycle0 = TRUE),
+    stringsAsFactors = FALSE
+  )
+}
+
 # ---- Qualifier canonicalization (single source of truth) ----
 #
 # Every spelling of a qualifier maps to one canonical display token, used in

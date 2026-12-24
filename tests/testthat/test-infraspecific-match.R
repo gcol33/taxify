@@ -36,8 +36,8 @@ infra_backbone_df <- function() {
   )
 }
 
-setup_infra_backbone <- function(env = parent.frame()) {
-  df <- precompute_keys(infra_backbone_df(), "canonical_name", "genus",
+setup_infra_backbone <- function(extra = NULL, env = parent.frame()) {
+  df <- precompute_keys(rbind(infra_backbone_df(), extra), "canonical_name", "genus",
                         "specific_epithet")
   df <- embed_accepted(df,
     id_col = "taxon_id", acc_id_col = "accepted_name_usage_id",
@@ -138,4 +138,48 @@ test_that("clean_names keeps canonical rank markers and reports infra_rank", {
   expect_equal(v$folded[4], "Carex flacca subsp. serrulata")
   expect_equal(v$bare[1], "Poa annua exilis")
   expect_true(is.na(v$bare[6]))
+})
+
+# Two records per epithet pair where the rank marker decides nothing (laricio),
+# where it separates two taxa (cus), and a different epithet closer by letters.
+rank_variant_rows <- function() {
+  data.frame(
+    taxon_id = c("w-10", "w-11", "w-12", "w-13"),
+    canonical_name = c("Pinus nigra var. maricia",
+                       "Quercus petraea subsp. ambigua",
+                       "Quercus petraea var. ambigua",
+                       "Quercus petraea f. ambigue"),
+    taxon_rank = c("VARIETY", "SUBSPECIES", "VARIETY", "FORM"),
+    taxonomic_status = "ACCEPTED", accepted_name_usage_id = NA_character_,
+    family = c("Pinaceae", rep("Fagaceae", 3)),
+    genus = c("Pinus", rep("Quercus", 3)),
+    specific_epithet = c("nigra", rep("petraea", 3)), authorship = "L.",
+    infraspecific_epithet = c("maricia", "ambigua", "ambigua", "ambigue"),
+    stringsAsFactors = FALSE)
+}
+
+test_that("a trinomial without its rank marker matches the ranked record", {
+  setup_infra_backbone()
+  res <- taxify(c("Pinus nigra laricio", "PINUS NIGRA LARICIO",
+                  "Mentha piperita citrata", "Pinus nigra unknownii"),
+                backbone = "wfo", fuzzy = FALSE, verbose = FALSE)
+  expect_equal(res$taxon_id, c("wcvp-002", "wcvp-002", "wcvp-006", "wcvp-001"))
+  expect_equal(res$match_type, c("exact", "exact_ci", "exact", "rank_fallback"))
+})
+
+test_that("fuzzy matching prefers the same epithets at another rank", {
+  setup_infra_backbone(rank_variant_rows())
+  res <- taxify(c("Pinus nigra var. laricio", "Pinus nigra var. maricie"),
+                backbone = "wfo", verbose = FALSE)
+  expect_equal(res$taxon_id, c("wcvp-002", "w-10"))
+  expect_equal(res$match_type, c("fuzzy", "fuzzy"))
+})
+
+test_that("epithets held at two ranks for different taxa resolve to the species", {
+  setup_infra_backbone(rank_variant_rows())
+  res <- taxify(c("Quercus petraea ambigua", "Quercus petraea f. ambigua",
+                  "Quercus petraea var. ambigua"),
+                backbone = "wfo", verbose = FALSE)
+  expect_equal(res$taxon_id, c("wcvp-004", "wcvp-004", "w-12"))
+  expect_equal(res$match_type, c("rank_fallback", "rank_fallback", "exact"))
 })

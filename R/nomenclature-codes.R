@@ -45,12 +45,12 @@
 #'     infraspecific name, the genus register's kingdom and life form, the
 #'     out-of-scope prefilter, hybrid formulas, aggregates, basionyms) run only
 #'     for such a code.}
-#'   \item{fuzzy_filter}{`NULL`, or a function `(matches, names_df, name_col)`
-#'     dropping fuzzy candidates the code rules out.}
+#'   \item{fuzzy_filter}{`NULL`, or a function `(matches, names_df, name_col,
+#'     vtr_path)` dropping fuzzy candidates the code rules out.}
 #'   \item{pre_fuzzy}{`NULL`, or a stage `(backend, result, names_df,
 #'     vtr_path)` run between the exact passes and the fuzzy pass, for the
 #'     code's own ways of writing a name short (a syntaxon without its
-#'     epithets).}
+#'     epithets, a trinomial without its rank marker).}
 #'   \item{post_fuzzy}{`NULL`, or a stage of the same shape run after the
 #'     fuzzy pass.}
 #'   \item{drop_cols}{Result columns that do not apply to the code.}
@@ -65,8 +65,8 @@
       normalize       = normalize_epithets,
       col_map         = .backbone_col_map,
       genus_structure = TRUE,
-      fuzzy_filter    = NULL,
-      pre_fuzzy       = NULL,
+      fuzzy_filter    = filter_fuzzy_rank_variants,
+      pre_fuzzy       = match_unranked_trinomial,
       post_fuzzy      = NULL,
       drop_cols       = character(0L)
     ),

@@ -585,9 +585,11 @@ normalized_edit_distance <- function(x, y) {
 #' @param matches `fuzzy_join()` output with `row_idx` and the backbone name.
 #' @param names_df The cleaned-names frame (carries `syntaxon_rank`).
 #' @param name_col The backbone name column.
+#' @param vtr_path Unused; part of the `fuzzy_filter` signature.
 #' @return `matches` without the ruled-out candidates.
 #' @noRd
-filter_fuzzy_syntaxon <- function(matches, names_df, name_col) {
+filter_fuzzy_syntaxon <- function(matches, names_df, name_col,
+                                  vtr_path = NULL) {
   if (nrow(matches) == 0L) return(matches)
   query <- names_df$cleaned[matches$row_idx]
   cand  <- matches[[name_col]]

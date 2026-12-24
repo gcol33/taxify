@@ -484,6 +484,106 @@ match_exact_compiled <- function(result, names_df, vtr_path, col_map,
 }
 
 
+#' Backbone records that differ from an infraspecific name only in its rank
+#'
+#' Looks up every ranked rendering of the names (`infra_rank_renderings()`) and
+#' keeps, per name, the records closest in spelling: as written, then ignoring
+#' case, then under Latin orthography. A name whose epithets the backbone
+#' files at two ranks under different accepted taxa ("Aus bus subsp. cus" and
+#' "Aus bus var. cus") names neither of them, so it is reported as ambiguous
+#' instead.
+#'
+#' @param cleaned Character vector of cleaned names.
+#' @param vtr_path Path to the compiled backbone .vtr file.
+#' @param col_map Named list mapping logical roles to column names.
+#' @return A list: `hits`, the backbone rows with `query`, the position in
+#'   `cleaned`, and `spelled`, whether the epithets are spelled as in the
+#'   record; `ambiguous`, the positions with records of different taxa.
+#' @noRd
+rank_variant_records <- function(cleaned, vtr_path, col_map) {
+  none <- list(hits = NULL, ambiguous = integer(0L))
+  r <- infra_rank_renderings(cleaned)
+  if (nrow(r) == 0L) return(none)
+  hits <- vectra::block_lookup(backbone_block(vtr_path), "key_normalized",
+                               normalize_epithets(r$name))
+  if (nrow(hits) == 0L) return(none)
+
+  asked <- r$name[hits$query_idx]
+  found <- hits[[col_map$name]]
+  tier  <- ifelse(found == asked, 1L,
+                  ifelse(tolower(found) == tolower(asked), 2L, 3L))
+  hits$query     <- r$idx[hits$query_idx]
+  hits$query_idx <- NULL
+  hits$spelled   <- tier == 1L
+  hits <- hits[tier == stats::ave(tier, hits$query, FUN = min), , drop = FALSE]
+
+  n_distinct <- function(v) tapply(v, hits$query, function(e) length(unique(e)))
+  several <- n_distinct(hits[[col_map$name]]) > 1L &
+    n_distinct(hits$accepted_taxon_id) > 1L
+  ambiguous <- as.integer(names(several)[several])
+  list(hits = hits[!hits$query %in% ambiguous, , drop = FALSE],
+       ambiguous = ambiguous)
+}
+
+
+#' Match a trinomial written without its rank marker
+#'
+#' "Pinus nigra laricio" is the name a botanical backbone holds as "Pinus nigra
+#' subsp. laricio": the rank is missing from the input, not different. The
+#' counterpart of the marker-less rendering `match_exact_compiled()` tries for a
+#' name written with its rank. Runs before fuzzy matching, which would compare
+#' the marker letter by letter.
+#'
+#' @inheritParams match_rank_fallback
+#' @return The updated result data.frame.
+#' @noRd
+match_unranked_trinomial <- function(backend, result, names_df, vtr_path) {
+  rows <- which(is.na(result$match_type) & !is.na(names_df$cleaned) &
+                  is.na(names_df$infra_rank) & !names_df$genus_only)
+  if (length(rows) == 0L) return(result)
+  hits <- rank_variant_records(names_df$cleaned[rows], vtr_path,
+                               backend$col_map)$hits
+  if (is.null(hits) || nrow(hits) == 0L) return(result)
+  hits$row_idx <- rows[hits$query]
+  for (spelled in c(TRUE, FALSE)) {
+    part <- hits[hits$spelled == spelled, , drop = FALSE]
+    if (nrow(part) == 0L) next
+    result <- fill_compiled_matches(result, part,
+                                    if (spelled) "exact" else "exact_ci",
+                                    backend$col_map)
+  }
+  result
+}
+
+
+#' Keep the fuzzy candidates that share an infraspecific name's epithets
+#'
+#' String distance counts the letters of the rank marker, so "Pinus nigra var.
+#' laricio" is closer to "Pinus nigra var. maritima" than to "Pinus nigra
+#' subsp. laricio". Where the backbone holds the same epithets at another rank,
+#' only that record is a candidate; where it holds them for more than one taxon,
+#' none is, and the name is left to the species fallback.
+#'
+#' @param matches Collected `fuzzy_join()` output with `row_idx`.
+#' @param names_df Data.frame from `clean_names()`.
+#' @param name_col Name column of the backbone.
+#' @param vtr_path Path to the compiled backbone .vtr file.
+#' @return `matches`, row-filtered.
+#' @noRd
+filter_fuzzy_rank_variants <- function(matches, names_df, name_col, vtr_path) {
+  if (nrow(matches) == 0L) return(matches)
+  rows <- unique(matches$row_idx)
+  same <- rank_variant_records(names_df$cleaned[rows], vtr_path,
+                               .backbone_col_map)
+  settled <- rows[unique(c(same$hits$query, same$ambiguous))]
+  pair <- function(row, name) paste(row, name, sep = "\r")
+  keep <- !matches$row_idx %in% settled |
+    pair(matches$row_idx, matches[[name_col]]) %in%
+      pair(rows[same$hits$query], same$hits[[name_col]])
+  matches[keep, , drop = FALSE]
+}
+
+
 #' Resolve an absent infraspecific name to its species
 #'
 #' The last matching stage, after exact and fuzzy matching have both failed on
@@ -510,7 +610,7 @@ match_rank_fallback <- function(backend, result, names_df, vtr_path) {
   col_map <- backend$col_map
   blk <- backbone_block(vtr_path)
 
-  species <-sub("^(\\S+\\s+\\S+)\\s+.*$", "\\1", cleaned[rows])
+  species <- sub("^(\\S+\\s+\\S+)\\s+.*$", "\\1", cleaned[rows])
   ladder <- list(
     list(col = col_map$name,     key = function(s) s),
     list(col = "key_ci",         key = tolower),
@@ -779,7 +879,7 @@ fuzzy_match_via_join <- function(result, names_df, vtr_path, method, threshold,
 
   matches <- filter_by_raw_edits(matches, threshold, "cleaned_name", col_map$name)
   if (!is.null(fuzzy_filter)) {
-    matches <- fuzzy_filter(matches, names_df, col_map$name)
+    matches <- fuzzy_filter(matches, names_df, col_map$name, vtr_path)
   }
 
   if (nrow(matches) > 0L) {
@@ -924,7 +1024,7 @@ fuzzy_match_prefix_blocked <- function(result, names_df, vtr_path, method,
 
   matches <- filter_by_raw_edits(matches, threshold, "cleaned_name", col_map$name)
   if (!is.null(fuzzy_filter)) {
-    matches <- fuzzy_filter(matches, names_df, col_map$name)
+    matches <- fuzzy_filter(matches, names_df, col_map$name, vtr_path)
   }
 
   if (nrow(matches) > 0L) {

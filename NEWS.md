@@ -1,3 +1,30 @@
+# taxify (development version)
+
+## Matching
+
+* A trinomial written without its rank marker (`"Pinus nigra laricio"`) matches
+  the record that has the same epithets and a rank (`Pinus nigra subsp.
+  laricio`); it resolved to the species before.
+* Fuzzy matching no longer prefers a different epithet to the same epithets at
+  another rank: `"Pinus nigra var. laricio"` reached `Pinus nigra var.
+  maritima` in WFO and now reaches `Pinus nigra subsp. laricio`. Where a
+  backbone holds the epithets at two ranks for different taxa, the name resolves
+  to its species.
+* An epithet with a character lost in transcoding (`"Quercus r?bur"`) reaches
+  fuzzy matching instead of matching the genus.
+* A genus with a spelled-out author is read as a genus when a co-author, a year
+  or a surname particle shows it (`"Abatia Ruiz & Pav."`, `"Aaata de Laubenfels,
+  1930"`); it was read as a species before.
+
+## Joining your own data
+
+* `add_data(group_col =)` warns about the rows whose group is `NA`, which
+  `groups = "all"` leaves out.
+* `add_data(group_col =)` no longer joins the group column as a trait beside
+  other traits. It is still joined, as membership, when `data` holds only
+  species and groups; `taxify_long()` then returns it as `data_<group_col>` and
+  keeps the group code of every row.
+
 # taxify 0.9.1
 
 ## Data

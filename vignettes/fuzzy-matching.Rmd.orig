@@ -206,6 +206,8 @@ res[, c("input_name", "matched_name", "match_type", "rank")]
 
 `ssp.` is read as `subsp.`, so the first name matches exactly. `rank` is the rank of the matched record, so the fallback row shows `species` although the input named a subspecies.
 
+The rank marker itself need not agree. A name written without one (*Quercus robur robur*) matches the record that has the same epithets and a rank. A name written with another rank (*Quercus robur var. robur*) reaches that record through fuzzy matching when it is within `fuzzy_threshold`, and never a name with a different epithet instead. When the backbone holds the same epithets at two ranks for different taxa, the name falls back to its species.
+
 ## Names no backbone matches
 
 A name that reaches no record has `match_type = "none"` or `"out_of_scope"`. The genus register decides between the two: an index of the genera in all <!-- manifest:backbone-count -->20<!-- /manifest:backbone-count --> backbones, each with its kingdom, family and life form, built over a fixed set of backbones and downloaded like a backbone, so every machine reports the same labels.
