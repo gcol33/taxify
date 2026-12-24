@@ -26,8 +26,10 @@ formula.}
 \item{infrasp_rank}{The infraspecific rank marker (\code{"subsp."}, \code{"var."},
 \code{"f."}, ...) when the name has one, else \code{NA}.}
 \item{infrasp_epithet}{The infraspecific epithet, else \code{NA}.}
-\item{authorship}{The authorship the name carries (trailing form, e.g.
-\code{"(L.) H.Karst."}), or \code{NA}.}
+\item{authorship}{The author citation of the lowest-rank epithet
+(\code{"(L.) H.Karst."}; \code{"(Tomm.) Murb."} for \code{"Poa annua L. subsp. exilis (Tomm.) Murb."}, whose species author is not reported), or \code{NA}. What
+follows \code{sp.}, \code{indet.} or \code{cv.} (the number of an undetermined species,
+a cultivar name) is not a citation.}
 \item{qualifier}{Any open-nomenclature / uncertainty qualifier (\code{"cf."},
 \code{"aff."}, \code{"sp."}, \code{"agg."}, \code{"s.l."}, ...), canonicalized, or \code{NA}.
 Infraspecific rank markers are reported in \code{infrasp_rank}, not here.}
