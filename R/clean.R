@@ -355,7 +355,10 @@ normalize_aggregate_name <- function(name, rank = NULL) {
 #' @noRd
 clean_names <- function(x) {
   n <- length(x)
-  s <- trimws(x)
+  # A question mark flags a doubtful determination ("Quercus robur?",
+  # "Quercus ?robur"). It is dropped before tokenizing: left on the epithet it
+  # makes that token author-shaped, and the name would reduce to its genus.
+  s <- trimws(gsub("?", " ", x, fixed = TRUE))
   na_mask <- is.na(s) | !nzchar(s)
 
   # Normalize common mojibake

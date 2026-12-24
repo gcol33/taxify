@@ -339,3 +339,14 @@ test_that("clean_names() keeps a lowercase infraspecific epithet, drops author (
   expect_equal(clean_names("Rosa canina dumalis Baker")$cleaned,
                "Rosa canina dumalis")
 })
+
+test_that("clean_names() drops a doubt question mark and keeps the epithet", {
+  cases <- c("Quercus robur?", "Quercus ?robur", "Quercus robur ? L.")
+  expect_equal(clean_names(cases)$cleaned, rep("Quercus robur", 3L))
+  # A lone question mark is an empty name.
+  expect_true(is.na(clean_names("?")$cleaned))
+
+  r <- taxify("Quercus robur?", backbone = "wfo", verbose = FALSE)
+  expect_equal(r$matched_name, "Quercus robur")
+  expect_equal(r$rank, "species")
+})
