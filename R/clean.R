@@ -97,6 +97,23 @@ drop_doubt_marks <- function(x) {
   gsub("(?<!\\S)\\?+|\\?+(?!\\S)", " ", x, perl = TRUE)
 }
 
+#' Locate the question marks that flag a doubtful determination
+#'
+#' The position follows open nomenclature: a mark before the name or on its
+#' first word ("?Quercus robur", "Quercus? robur") doubts the genus, any other
+#' ("Quercus ?robur", "Quercus robur?") the species.
+#'
+#' @param x Character vector of names.
+#' @return Character vector: `"genus"`, `"species"`, or `NA` for a name without
+#'   a token-edge question mark.
+#' @noRd
+doubt_position <- function(x) {
+  pos <- rep(NA_character_, length(x))
+  pos[grepl("(?<!\\S)\\?|\\?(?!\\S)", x, perl = TRUE)] <- "species"
+  pos[grepl("^\\s*([xX\u00d7]\\s+)?(\\?|\\S+\\?(?!\\S))", x, perl = TRUE)] <- "genus"
+  pos
+}
+
 # ---- Lexing marks ----
 #
 # clean_names() does not delete the parts of a name it sets aside (qualifiers,
@@ -547,7 +564,9 @@ normalize_aggregate_name <- function(name, rank = NULL) {
 #' @noRd
 clean_names <- function(x) {
   n <- length(x)
-  s <- trimws(drop_doubt_marks(gsub(.lex_marks_class, " ", x, perl = TRUE)))
+  s <- gsub(.lex_marks_class, " ", x, perl = TRUE)
+  doubt <- doubt_position(s)
+  s <- trimws(drop_doubt_marks(s))
   na_mask <- is.na(s) | !nzchar(s)
 
   # Normalize common mojibake
@@ -624,6 +643,12 @@ clean_names <- function(x) {
                                   USE.NAMES = FALSE)
     qpos[has_qual] <- "species"
   }
+
+  # A question mark is recorded where no worded qualifier is: "Rosa sp.?" stays
+  # an undetermined species, "Rubus fruticosus agg.?" an aggregate.
+  doubted <- is.na(qualifier) & !is.na(doubt)
+  qualifier[doubted] <- "?"
+  qpos[doubted]      <- doubt[doubted]
 
   is_aggregate <- !is.na(qualifier) & qualifier %in% .aggregate_tokens
 

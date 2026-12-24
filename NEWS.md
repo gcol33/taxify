@@ -15,6 +15,11 @@
 * A genus with a spelled-out author is read as a genus when a co-author, a year
   or a surname particle shows it (`"Abatia Ruiz & Pav."`, `"Aaata de Laubenfels,
   1930"`); it was read as a species before.
+* A question mark that doubts a determination (`"Quercus robur?"`, `"Quercus?
+  robur"`) is reported as `"?"` in the `qualifier` column of `taxify()` and
+  `parse_name()`, as it already was for syntaxa. `qualifier_position` tells a
+  doubted genus from a doubted species. A worded qualifier in the same name
+  (`"Rosa sp.?"`) is reported instead.
 
 ## Joining your own data
 

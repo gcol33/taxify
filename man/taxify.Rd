@@ -175,9 +175,12 @@ binomials, and their accepted names, are added on demand by
 \item{qualifier}{Canonical taxonomic qualifier found in the input name
 (\code{"cf."}, \code{"aff."}, \code{"agg."}, \code{"s.l."}, \code{"s.str."}, \code{"sp."}, ...), or
 \code{NA}. Spelling variants are folded to one token (\code{"aggr."}, \code{"agg"} and
-\code{"sensu lato"} all map to \code{"agg."}/\code{"s.l."}).}
+\code{"sensu lato"} all map to \code{"agg."}/\code{"s.l."}). \code{"?"} is a question mark
+written before or after a word of the name (\code{"Quercus robur?"}), reported
+when the name has no other qualifier.}
 \item{qualifier_position}{\code{"genus"} when the qualifier leads the name and
-qualifies the whole name (e.g. \code{"Cf. Pinus sylvestris"}), \code{"species"}
+qualifies the whole name (e.g. \code{"Cf. Pinus sylvestris"}) or a
+question mark stands on the genus (\code{"Quercus? robur"}), \code{"species"}
 when it qualifies the species (inline \code{cf.} or trailing \code{agg.}), \code{NA}
 when there is no qualifier.}
 \item{aggregate_fallback}{Logical. For an aggregate query under

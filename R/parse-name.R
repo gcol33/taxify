@@ -138,6 +138,8 @@ normalize_authorship <- function(x) {
 #'     it as a genus.}
 #'   \item{qualifier}{Any open-nomenclature / uncertainty qualifier (`"cf."`,
 #'     `"aff."`, `"sp."`, `"agg."`, `"s.l."`, ...), canonicalized, or `NA`.
+#'     `"?"` is a question mark written before or after a word of the name,
+#'     reported when the name has no other qualifier.
 #'     Infraspecific rank markers are reported in `infrasp_rank`, not here.}
 #'   \item{is_hybrid}{Logical. Was a hybrid marker detected?}
 #'   \item{hybrid_type}{`"nothogenus"`, `"nothospecies"`, `"formula"`, or `NA`.}

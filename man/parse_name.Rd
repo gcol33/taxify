@@ -36,6 +36,8 @@ an abbreviated author (\code{"Quercus Miller, 1754"}, \code{"Quercus Mill."}) ma
 it as a genus.}
 \item{qualifier}{Any open-nomenclature / uncertainty qualifier (\code{"cf."},
 \code{"aff."}, \code{"sp."}, \code{"agg."}, \code{"s.l."}, ...), canonicalized, or \code{NA}.
+\code{"?"} is a question mark written before or after a word of the name,
+reported when the name has no other qualifier.
 Infraspecific rank markers are reported in \code{infrasp_rank}, not here.}
 \item{is_hybrid}{Logical. Was a hybrid marker detected?}
 \item{hybrid_type}{\code{"nothogenus"}, \code{"nothospecies"}, \code{"formula"}, or \code{NA}.}

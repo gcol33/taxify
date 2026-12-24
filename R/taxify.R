@@ -160,9 +160,12 @@
 #'   \item{qualifier}{Canonical taxonomic qualifier found in the input name
 #'     (`"cf."`, `"aff."`, `"agg."`, `"s.l."`, `"s.str."`, `"sp."`, ...), or
 #'     `NA`. Spelling variants are folded to one token (`"aggr."`, `"agg"` and
-#'     `"sensu lato"` all map to `"agg."`/`"s.l."`).}
+#'     `"sensu lato"` all map to `"agg."`/`"s.l."`). `"?"` is a question mark
+#'     written before or after a word of the name (`"Quercus robur?"`), reported
+#'     when the name has no other qualifier.}
 #'   \item{qualifier_position}{`"genus"` when the qualifier leads the name and
-#'     qualifies the whole name (e.g. `"Cf. Pinus sylvestris"`), `"species"`
+#'     qualifies the whole name (e.g. `"Cf. Pinus sylvestris"`) or a
+#'     question mark stands on the genus (`"Quercus? robur"`), `"species"`
 #'     when it qualifies the species (inline `cf.` or trailing `agg.`), `NA`
 #'     when there is no qualifier.}
 #'   \item{aggregate_fallback}{Logical. For an aggregate query under

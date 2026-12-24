@@ -421,3 +421,27 @@ test_that("an epithet with a character lost in transcoding stays the epithet", {
   expect_equal(r$matched_name, "Quercus robur")
   expect_equal(r$match_type, "fuzzy")
 })
+
+test_that("a doubt question mark is recorded as a qualifier", {
+  x <- c("Quercus robur?", "Quercus ?robur", "Quercus ? robur L.",
+         "?Quercus robur", "Quercus? robur", "x Cupressocyparis? leylandii",
+         "Quercus?", "Quercus r?bur", "Quercus robur", "?", NA)
+  cl <- clean_names(x)
+  expect_equal(cl$qualifier, c(rep("?", 7L), rep(NA, 4L)))
+  expect_equal(cl$qualifier_position,
+               c(rep("species", 3L), rep("genus", 4L), rep(NA, 4L)))
+  expect_equal(cl$cleaned[c(1:5, 7L)],
+               c(rep("Quercus robur", 5L), "Quercus"))
+  expect_false(any(cl$is_aggregate | cl$genus_only))
+
+  # A worded qualifier carries the matching behaviour and is kept.
+  worded <- clean_names(c("Rosa sp.?", "Rubus fruticosus agg.?",
+                          "Quercus cf. robur?", "? cf. Quercus robur"))
+  expect_equal(worded$qualifier, c("sp.", "agg.", "cf.", "cf."))
+  expect_equal(worded$genus_only, c(TRUE, FALSE, FALSE, FALSE))
+
+  expect_equal(parse_name("Quercus robur?")$qualifier, "?")
+  r <- taxify("Quercus robur?", backbone = "wfo", verbose = FALSE)
+  expect_equal(r$qualifier, "?")
+  expect_equal(r$match_type, "exact")
+})
