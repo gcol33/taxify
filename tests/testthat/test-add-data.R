@@ -504,12 +504,53 @@ test_that("add_data joins factor columns by label, never by integer code", {
 
   flat <- add_data(result, traits, species_col = "species", cols = "habit",
                    verbose = FALSE)
-  expect_equal(flat$habit, c("deciduous", "evergreen"))
+  expect_equal(as.character(flat$habit), c("deciduous", "evergreen"))
 
   wide <- add_data(result, traits, species_col = "species", cols = "habit",
                    group_col = "region", verbose = FALSE)
-  expect_equal(wide$habit_DE, c("deciduous", NA))
-  expect_equal(wide$habit_AT, c(NA, "evergreen"))
+  expect_equal(as.character(wide$habit_DE), c("deciduous", NA))
+  expect_equal(as.character(wide$habit_AT), c(NA, "evergreen"))
+})
+
+test_that("add_data keeps the type of factor and date columns", {
+  setup_mock_backend()
+  result <- taxify(c("Quercus robur", "Pinus sylvestris", "Rosa canina"),
+                   verbose = FALSE)
+  size <- c("small", "tall", "giant")
+  traits <- data.frame(
+    species = factor(c("Pinus sylvestris", "Quercus robur")),
+    size    = factor(c("tall", "small"), levels = size, ordered = TRUE),
+    seen    = as.Date(c("2020-05-01", "2021-06-02")),
+    region  = factor(c("AT", "DE"), levels = c("DE", "AT"))
+  )
+
+  # The species column is auto-detected among factors too.
+  flat <- add_data(result, traits, verbose = FALSE)
+  expect_equal(flat$size, factor(c("small", "tall", NA), levels = size,
+                                 ordered = TRUE))
+  expect_equal(flat$seen, as.Date(c("2021-06-02", "2020-05-01", NA)))
+  expect_equal(levels(flat$region), c("DE", "AT"))
+
+  wide <- add_data(result, traits, species_col = "species",
+                   group_col = "region", verbose = FALSE)
+  expect_equal(grep("^size_", names(wide), value = TRUE),
+               c("size_AT", "size_DE"))
+  expect_equal(wide$size_DE, factor(c("small", NA, NA), levels = size,
+                                    ordered = TRUE))
+  expect_equal(wide$seen_AT, as.Date(c(NA, "2020-05-01", NA)))
+
+  # A group that one of the columns lacks leaves that column's type alone.
+  wide$size_AT <- NULL
+  long <- taxify_long(wide)
+  expect_equal(long$size[long$region == "DE"], wide$size_DE)
+  expect_true(all(is.na(long$size[long$region == "AT"])))
+  expect_s3_class(long$seen, "Date")
+
+  # A checklist joins membership, the group column itself.
+  member <- add_data(result, traits[c("species", "region")],
+                     species_col = "species", group_col = "region",
+                     verbose = FALSE)
+  expect_equal(as.character(member$region_AT), c(NA, "AT", NA))
 })
 
 test_that("add_data(group_col) does not join the group column as a trait", {

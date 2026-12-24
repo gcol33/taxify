@@ -544,10 +544,12 @@ resolve_enrichment_entry <- function(manifest, name) {
 #' source column, so a door never has to hand-declare `na_types`.
 #'
 #' @param v A prototype value (one element of the source column).
-#' @return `NA_integer_`, `NA_real_`, `NA` (logical), or `NA_character_`.
+#' @return `NA_integer_`, `NA_real_`, `NA` (logical), or `NA_character_`; for
+#'   a factor, date, date-time or difftime, an `NA` with the attributes of `v`.
 #' @noRd
 na_sentinel_for <- function(v) {
-  if (is.integer(v)) NA_integer_
+  if (inherits(v, c("factor", "Date", "POSIXct", "difftime"))) v[NA_integer_]
+  else if (is.integer(v)) NA_integer_
   else if (is.numeric(v)) NA_real_
   else if (is.logical(v)) NA
   else NA_character_

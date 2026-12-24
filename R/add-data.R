@@ -49,7 +49,9 @@
 #'
 #' @return The input data.frame with additional columns from `data`, joined
 #'   via the backbone-resolved accepted taxon. Columns from `data` that collide
-#'   with existing columns in `x` are prefixed with `"data_"`.
+#'   with existing columns in `x` are prefixed with `"data_"`. A joined column
+#'   keeps the type it has in `data`: a factor keeps its levels and their
+#'   order, a date stays a date.
 #'
 #' @details
 #' The workflow:
@@ -166,11 +168,6 @@ add_data <- function(x, data,
     stop("data has 0 rows", call. = FALSE)
   }
 
-  # A factor is joined by its labels: assigned into the typed output columns as
-  # it stands, it would land as its integer codes.
-  is_fct <- vapply(data, is.factor, logical(1L))
-  data[is_fct] <- lapply(data[is_fct], as.character)
-
   # ---- Detect species column ----
   if (is.null(species_col)) {
     species_col <- detect_species_col(data, backbone, verbose = verbose)
@@ -209,6 +206,7 @@ add_data <- function(x, data,
 
   # ---- Match data species through the backbone ----
   species_names <- data[[species_col]]
+  if (is.factor(species_names)) species_names <- as.character(species_names)
   if (verbose) {
     message(sprintf("Matching %d names from '%s' through %s backbone...",
                     length(species_names), species_col,
@@ -255,9 +253,13 @@ add_data <- function(x, data,
       check.names = FALSE
     )
 
-    # Resolve groups (NA-safe: never compare NA against "all")
+    # Resolve groups (NA-safe: never compare NA against "all"). A group is
+    # named by its label, whatever the levels of a factor.
+    if (is.factor(groups)) groups <- as.character(groups)
     if (length(groups) == 1L && !anyNA(groups) && groups == "all") {
-      groups <- sort(unique(grouped_df[[group_col]]))
+      groups <- unique(grouped_df[[group_col]])
+      if (is.factor(groups)) groups <- as.character(groups)
+      groups <- sort(groups)
       groups <- groups[!is.na(groups)]
       n_no_group <- sum(is.na(grouped_df[[group_col]]))
       if (n_no_group > 0L) {
@@ -586,7 +588,9 @@ identical_row <- function(a, b) {
 #' @return Column name (character scalar).
 #' @noRd
 detect_species_col <- function(data, backbone, verbose = TRUE) {
-  char_cols <- names(data)[vapply(data, is.character, logical(1L))]
+  char_cols <- names(data)[vapply(data, function(v) {
+    is.character(v) || is.factor(v)
+  }, logical(1L))]
 
   if (length(char_cols) == 0L) {
     stop("No character columns in data. Specify species_col explicitly.",
@@ -603,7 +607,7 @@ detect_species_col <- function(data, backbone, verbose = TRUE) {
   best_rate <- 0
 
   for (col in char_cols) {
-    probe_names <- utils::head(data[[col]], n_probe)
+    probe_names <- as.character(utils::head(data[[col]], n_probe))
     probe_names <- probe_names[!is.na(probe_names) & nzchar(probe_names)]
     if (length(probe_names) == 0L) next
 

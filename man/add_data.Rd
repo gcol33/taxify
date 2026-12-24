@@ -74,7 +74,9 @@ Default \code{0.2}.}
 \value{
 The input data.frame with additional columns from \code{data}, joined
 via the backbone-resolved accepted taxon. Columns from \code{data} that collide
-with existing columns in \code{x} are prefixed with \code{"data_"}.
+with existing columns in \code{x} are prefixed with \code{"data_"}. A joined column
+keeps the type it has in \code{data}: a factor keeps its levels and their
+order, a date stays a date.
 }
 \description{
 Joins an external data source (CSV file or data.frame) to a \code{\link[=taxify]{taxify()}}

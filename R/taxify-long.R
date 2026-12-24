@@ -202,7 +202,8 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
       if (length(idx) == 1L) {
         frame[[long_name(base)]] <- x[[ca$full_col[idx]]]
       } else {
-        frame <- set_col_value(frame, long_name(base), NA)
+        frame <- set_col_value(frame, long_name(base),
+                               na_sentinel_for(x[[ca$full_col[1L]]]))
       }
     }
     frames[[i]] <- frame

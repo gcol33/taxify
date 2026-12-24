@@ -29,6 +29,9 @@
   other traits. It is still joined, as membership, when `data` holds only
   species and groups; `taxify_long()` then returns it as `data_<group_col>` and
   keeps the group code of every row.
+* `add_data()` keeps the type of the columns it joins. A factor comes back as a
+  factor with its levels and their order (it was joined as its integer codes),
+  a date as a date (it was joined as the text of its day number).
 
 # taxify 0.9.1
 
