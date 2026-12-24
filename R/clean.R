@@ -61,14 +61,26 @@ qualifier_word_pattern <- function(spellings) {
 # bracket, digit, or lone initial. Case-agnostic, so a Title-Case or all-caps
 # legacy epithet ("Robur", "ROBUR") still qualifies. A token failing this
 # ("L.", "DC.", "H.Karst.", "A.Gray", a bare "L") is authorship, never an
-# epithet. Classes kept as \uXXXX to keep the source ASCII.
-.epithet_word_pattern <- "^[A-Za-z][A-Za-z\u00c0-\u00ff-]+$"
+# epithet. A question mark or U+FFFD after the initial stands for a character
+# lost in transcoding ("r?bur"), so the word is still one; doubt marks at a
+# token's edge are gone by then (drop_doubt_marks()). Classes kept as \uXXXX to
+# keep the source ASCII.
+.epithet_word_pattern <- "^[A-Za-z][A-Za-z\u00c0-\u00ff?\ufffd-]+$"
 # An all-lowercase word: reads the name's case regime and spots a Capitalized
 # trailing author in an otherwise-lowercase name.
-.lower_word_pattern <- "^[a-z\u00df-\u00ff-]+$"
+.lower_word_pattern <- "^[a-z\u00df-\u00ff?\ufffd-]+$"
 # Lowercase words that join the authors of a citation ("Mill. ex Loud.",
 # "Hook. et Arn.", "Kuntze in Engl.") and are never an epithet.
 .citation_connectives <- c("ex", "et", "in", "and", "apud")
+# What follows an author and never an epithet: one of those connectives, an
+# ampersand, or the year of publication.
+.citation_follower_pattern <- paste0(
+  "^(&|", paste(.citation_connectives, collapse = "|"),
+  "|\\(?1[7-9][0-9]{2}\\)?|\\(?20[0-9]{2}\\)?)[,.:]?$")
+# Particles that open a surname ("de Laubenfels", "van der Hoeven", "De Broyer").
+.surname_particles <- c("de", "del", "della", "den", "der", "des", "di", "do",
+                        "dos", "du", "la", "le", "van", "vande", "von", "zu",
+                        "zur")
 
 #' Drop the question marks that flag a doubtful determination
 #'
@@ -126,7 +138,11 @@ mark_paren_authors <- function(s) {
 #' whatever its case, so a Title-Case or all-caps legacy binomial ("Quercus
 #' Robur", "QUERCUS ROBUR", "Panthera Leo") is never mistaken for a genus plus
 #' author; a genus followed instead by an author-shaped token ("Rosa L.")
-#' reduces to the bare genus. From the third token on, further epithets
+#' reduces to the bare genus. A plain word after the genus is an author when
+#' what follows it shows so: a Capitalized word before "&", "ex", "in" or a year
+#' ("Abatia Ruiz & Pav.", "Rosa Linnaeus 1753"), and a surname particle before
+#' a Capitalized word ("Aaata de Laubenfels, 1930"). So does a capital inside
+#' the word ("Abbotia McCook"). From the third token on, further epithets
 #' (infraspecific) are kept and author citations dropped. Epithet and author
 #' are told apart by case regime: when the specific epithet is lowercase
 #' (standard formatting), a Capitalized later token is an author ("Rosa canina
@@ -196,13 +212,17 @@ split_name_authorship <- function(s) {
   is_filius  <- grepl("^f\\.?$", flat, perl = TRUE, ignore.case = TRUE)
   is_initial <- flat == "F."
   n_paren  <- cumsum(mark == .lex_paren)
+  is_follower <- grepl(.citation_follower_pattern, flat, perl = TRUE)
+  is_particle <- tolower(flat) %in% .surname_particles
+  is_capital  <- grepl("^[[:upper:]]", flat)
+  is_camel    <- grepl("^[[:upper:]][[:lower:]]+[[:upper:]][[:lower:]]", flat)
 
   # A bare genus or binomial of plain words is its own name and has no
   # citation; only the other names need the token walk.
   has  <- lens > 0L
   name[ok[!has]] <- ""
   bare <- has & lens <= 2L & !stepped[starts] & !stepped[ends] &
-    (lens == 1L | is_word[ends])
+    (lens == 1L | (is_word[ends] & !is_camel[ends]))
   two  <- bare & lens == 2L
   name[ok[bare & !two]] <- flat[starts[bare & !two]]
   name[ok[two]] <- paste(flat[starts[two]], flat[ends[two]])
@@ -219,10 +239,15 @@ split_name_authorship <- function(s) {
       name[i] <- ""
       next
     }
-    # Token 2 is not an epithet (author-shaped, or Capitalized after a
-    # parenthesized author): a genus.
+    # Token 2 is not an epithet (author-shaped, Capitalized after a
+    # parenthesized author, or an author by what follows it): a genus.
     if (L == 1L || !is_word[vis[2L]] ||
-        (!is_lower[vis[2L]] && n_paren[vis[2L]] > n_paren[vis[1L]])) {
+        (!is_lower[vis[2L]] && n_paren[vis[2L]] > n_paren[vis[1L]]) ||
+        is_camel[vis[2L]] ||
+        (L > 2L &&
+           ((is_particle[vis[2L]] &&
+               (is_capital[vis[3L]] || is_particle[vis[3L]])) ||
+            (!is_lower[vis[2L]] && is_follower[vis[3L]])))) {
       kept <- flat[vis[1L]]
       last <- vis[1L]
     } else {

@@ -120,3 +120,22 @@ test_that("a hybrid formula and an empty name carry no citation", {
   p <- parse_name(c("Salix alba L. \u00d7 Salix fragilis L.", NA, ""))
   expect_true(all(is.na(p$authorship)))
 })
+
+test_that("a genus is told from a Title-case binomial by what follows the author", {
+  genus <- c("Rosa Linnaeus 1753", "Rosa Linnaeus, 1753", "Abatia Ruiz & Pav.",
+             "Acaena Mutis ex L.", "Aaata de Laubenfels, 1930",
+             "Aus van der Hoeven, 1850", "Aus De Broyer, 1984",
+             "Abbotia McCook")
+  p <- parse_name(genus)
+  expect_equal(p$rank, rep("genus", 8L))
+  expect_equal(p$authorship,
+               c("Linnaeus 1753", "Linnaeus, 1753", "Ruiz & Pav.",
+                 "Mutis ex L.", "de Laubenfels, 1930", "van der Hoeven, 1850",
+                 "De Broyer, 1984", "McCook"))
+
+  species <- parse_name(c("Quercus Robur", "Quercus Miller", "QUERCUS ROBUR",
+                          "Quercus Robur Linnaeus, 1753", "Pinus Abies L.",
+                          "Arctostaphylos Uva-Ursi"))
+  expect_equal(species$rank, rep("species", 6L))
+  expect_equal(species$authorship, c(NA, NA, NA, "Linnaeus, 1753", "L.", NA))
+})

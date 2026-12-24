@@ -408,3 +408,16 @@ test_that("a bare genus or binomial passes through the token walk unchanged", {
                  NA, NA, "Q. robur"))
   expect_true(all(is.na(clean_names(x)$authorship)))
 })
+
+test_that("an epithet with a character lost in transcoding stays the epithet", {
+  cl <- clean_names(c("Quercus r?bur", "Quercus r?bur L.", "Quercus r\ufffdbur",
+                      "Quercus robur? L.", "Rosa canina M?ller"))
+  expect_equal(cl$cleaned, c("Quercus r?bur", "Quercus r?bur",
+                             "Quercus r\ufffdbur", "Quercus robur",
+                             "Rosa canina"))
+  expect_equal(cl$authorship, c(NA, "L.", NA, "L.", "M?ller"))
+
+  r <- taxify("Quercus r?bur", backbone = "wfo", verbose = FALSE)
+  expect_equal(r$matched_name, "Quercus robur")
+  expect_equal(r$match_type, "fuzzy")
+})

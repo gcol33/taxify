@@ -131,7 +131,11 @@ normalize_authorship <- function(x) {
 #'     (`"(L.) H.Karst."`; `"(Tomm.) Murb."` for `"Poa annua L. subsp. exilis
 #'     (Tomm.) Murb."`, whose species author is not reported), or `NA`. What
 #'     follows `sp.`, `indet.` or `cv.` (the number of an undetermined species,
-#'     a cultivar name) is not a citation.}
+#'     a cultivar name) is not a citation. A genus with a spelled-out author and
+#'     nothing after it (`"Quercus Miller"`) is written like a Title-case
+#'     binomial (`"Quercus Robur"`) and is read as one; a year, a co-author or
+#'     an abbreviated author (`"Quercus Miller, 1754"`, `"Quercus Mill."`) marks
+#'     it as a genus.}
 #'   \item{qualifier}{Any open-nomenclature / uncertainty qualifier (`"cf."`,
 #'     `"aff."`, `"sp."`, `"agg."`, `"s.l."`, ...), canonicalized, or `NA`.
 #'     Infraspecific rank markers are reported in `infrasp_rank`, not here.}
