@@ -488,3 +488,51 @@ test_that("grouped add_data refuses conflicting values within a group", {
   expect_equal(out$status_AT, "native")
   expect_equal(out$status_DE, "alien")
 })
+
+# ---- Factor columns and the default column set ----
+
+test_that("add_data joins factor columns by label, never by integer code", {
+  setup_mock_backend()
+  result <- taxify(c("Quercus robur", "Pinus sylvestris"), verbose = FALSE)
+
+  traits <- data.frame(
+    species = factor(c("Pinus sylvestris", "Quercus robur")),
+    habit   = factor(c("evergreen", "deciduous"),
+                     levels = c("evergreen", "deciduous")),
+    region  = factor(c("AT", "DE"))
+  )
+
+  flat <- add_data(result, traits, species_col = "species", cols = "habit",
+                   verbose = FALSE)
+  expect_equal(flat$habit, c("deciduous", "evergreen"))
+
+  wide <- add_data(result, traits, species_col = "species", cols = "habit",
+                   group_col = "region", verbose = FALSE)
+  expect_equal(wide$habit_DE, c("deciduous", NA))
+  expect_equal(wide$habit_AT, c(NA, "evergreen"))
+})
+
+test_that("add_data(group_col) does not join the group column as a trait", {
+  setup_mock_backend()
+  result <- taxify(c("Quercus robur", "Pinus sylvestris", "Rosa canina"),
+                   verbose = FALSE)
+
+  traits <- data.frame(
+    species = c("Quercus robur", "Quercus robur", "Pinus sylvestris"),
+    country = c("AT", "DE", "AT"),
+    status  = c("native", "alien", "native"),
+    stringsAsFactors = FALSE
+  )
+
+  wide <- add_data(result, traits, species_col = "species",
+                   group_col = "country", verbose = FALSE)
+  expect_true(all(c("status_AT", "status_DE") %in% names(wide)))
+  expect_false(any(c("country_AT", "country_DE") %in% names(wide)))
+
+  # Every long row carries its group, the rows without a value included.
+  long <- taxify_long(wide)
+  expect_equal(nrow(long), 6L)
+  expect_false(anyNA(long$country))
+  expect_equal(long$country, rep(c("AT", "DE"), each = 3L))
+  expect_equal(long$status, c("native", "native", NA, "alien", NA, NA))
+})

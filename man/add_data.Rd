@@ -46,7 +46,8 @@ row that produces species name matches). Set explicitly when the layout
 is known.}
 
 \item{cols}{Character vector of column names from \code{data} to join. If \code{NULL}
-(default), all columns except \code{species_col} are joined.}
+(default), all columns except \code{species_col} (and \code{group_col}, when set)
+are joined.}
 
 \item{group_col}{Character or \code{NULL}. Column in \code{data} that defines groups
 (e.g., country codes, regions). When set, the output is pivoted to wide

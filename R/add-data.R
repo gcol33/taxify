@@ -27,7 +27,8 @@
 #'   row that produces species name matches). Set explicitly when the layout
 #'   is known.
 #' @param cols Character vector of column names from `data` to join. If `NULL`
-#'   (default), all columns except `species_col` are joined.
+#'   (default), all columns except `species_col` (and `group_col`, when set)
+#'   are joined.
 #' @param group_col Character or `NULL`. Column in `data` that defines groups
 #'   (e.g., country codes, regions). When set, the output is pivoted to wide
 #'   format with one column per group (e.g., `trait_AT`, `trait_DE`), just
@@ -160,6 +161,11 @@ add_data <- function(x, data,
     stop("data has 0 rows", call. = FALSE)
   }
 
+  # A factor is joined by its labels: assigned into the typed output columns as
+  # it stands, it would land as its integer codes.
+  is_fct <- vapply(data, is.factor, logical(1L))
+  data[is_fct] <- lapply(data[is_fct], as.character)
+
   # ---- Detect species column ----
   if (is.null(species_col)) {
     species_col <- detect_species_col(data, backbone, verbose = verbose)
@@ -173,7 +179,7 @@ add_data <- function(x, data,
 
   # ---- Select trait columns ----
   if (is.null(cols)) {
-    cols <- setdiff(names(data), species_col)
+    cols <- setdiff(names(data), c(species_col, group_col))
   } else {
     missing <- setdiff(cols, names(data))
     if (length(missing) > 0L) {
