@@ -53,7 +53,9 @@ enrichment_group_vocabulary <- function() {
 #' @return A data.frame in long format. All columns from `x` that are not
 #'   part of the reshape are preserved. The reshaped columns use their base
 #'   names (without suffix), and a new `group_col` column contains the
-#'   group code extracted from the suffix.
+#'   group code extracted from the suffix. A value column that has the name of
+#'   the group column (a checklist joined by [add_data()], where membership in
+#'   the group is the value) is returned as `data_<name>`.
 #'
 #' @details
 #' When `cols` and `group_col` are omitted, `taxify_long()` reads the
@@ -130,6 +132,12 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
 
   all_names <- names(x)
 
+  # The name each value column takes in the long frame. One named like the group
+  # column would overwrite the group code of its row.
+  long_name <- function(base) {
+    ifelse(base == group_col, paste0("data_", base), base)
+  }
+
   # Detect suffixed columns: match longest base first to avoid ambiguity. A
   # suffix only counts as a group when it is a real group code (a country / TDWG
   # / language code the manifest lists); companion columns an enrichment emits
@@ -163,6 +171,8 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
     # Single-group case: the base columns exist and no group-suffixed variant
     # does (a companion column such as <base>_sources is not a group).
     if (all(cols %in% all_names)) {
+      at <- match(cols, all_names)
+      names(x)[at] <- long_name(cols)
       return(set_col_value(x, group_col, NA_character_))
     }
     stop(sprintf(
@@ -190,9 +200,9 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
       ca <- col_assignments[[base]]
       idx <- which(ca$suffix == g)
       if (length(idx) == 1L) {
-        frame[[base]] <- x[[ca$full_col[idx]]]
+        frame[[long_name(base)]] <- x[[ca$full_col[idx]]]
       } else {
-        frame <- set_col_value(frame, base, NA)
+        frame <- set_col_value(frame, long_name(base), NA)
       }
     }
     frames[[i]] <- frame
@@ -202,7 +212,7 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
   rownames(out) <- NULL
 
   if (drop_na) {
-    value_cols <- names(col_assignments)
+    value_cols <- long_name(names(col_assignments))
     all_na <- rowSums(!is.na(out[, value_cols, drop = FALSE])) == 0L
     out <- out[!all_na, , drop = FALSE]
     rownames(out) <- NULL

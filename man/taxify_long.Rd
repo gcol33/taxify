@@ -28,7 +28,9 @@ are \code{NA}. Default \code{FALSE}.}
 A data.frame in long format. All columns from \code{x} that are not
 part of the reshape are preserved. The reshaped columns use their base
 names (without suffix), and a new \code{group_col} column contains the
-group code extracted from the suffix.
+group code extracted from the suffix. A value column that has the name of
+the group column (a checklist joined by \code{\link[=add_data]{add_data()}}, where membership in
+the group is the value) is returned as \verb{data_<name>}.
 }
 \description{
 Converts wide-format columns produced by grouped enrichments (e.g.,

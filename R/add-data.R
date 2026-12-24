@@ -28,14 +28,19 @@
 #'   is known.
 #' @param cols Character vector of column names from `data` to join. If `NULL`
 #'   (default), all columns except `species_col` (and `group_col`, when set)
-#'   are joined.
+#'   are joined. Where `data` holds nothing but the species and the group column
+#'   (a checklist: which species occurs in which country), the group column
+#'   itself is joined, so `country_AT` reads `"AT"` for a species listed in AT
+#'   and `NA` otherwise.
 #' @param group_col Character or `NULL`. Column in `data` that defines groups
 #'   (e.g., country codes, regions). When set, the output is pivoted to wide
 #'   format with one column per group (e.g., `trait_AT`, `trait_DE`), just
 #'   like the built-in grouped enrichments. Use [taxify_long()] to reshape
 #'   back to long format. Default `NULL` (flat join, one row per species).
 #' @param groups Character vector or `"all"`. Which groups to include when
-#'   `group_col` is set. Default `"all"`.
+#'   `group_col` is set. Default `"all"`: every group in `data`. A row whose
+#'   group is `NA` belongs to none, so it is left out with a warning; name `NA`
+#'   in `groups` to include those rows as a group of their own.
 #' @param fuzzy Logical. Enable fuzzy matching for names in `data`.
 #'   Default `TRUE`.
 #' @param fuzzy_threshold Numeric. Maximum allowed distance for fuzzy matches.
@@ -177,9 +182,18 @@ add_data <- function(x, data,
     }
   }
 
+  if (!is.null(group_col) && !group_col %in% names(data)) {
+    stop(sprintf("group_col '%s' not found in data. Available: %s",
+                 group_col, paste(names(data), collapse = ", ")),
+         call. = FALSE)
+  }
+
   # ---- Select trait columns ----
   if (is.null(cols)) {
     cols <- setdiff(names(data), c(species_col, group_col))
+    # Species and group alone are a checklist: membership in the group is the
+    # value.
+    if (length(cols) == 0L) cols <- setdiff(group_col, species_col)
   } else {
     missing <- setdiff(cols, names(data))
     if (length(missing) > 0L) {
@@ -189,11 +203,8 @@ add_data <- function(x, data,
     }
   }
   if (length(cols) == 0L) {
-    stop(if (is.null(group_col)) {
-      "No trait columns to join (data only has the species column)"
-    } else {
-      "No trait columns to join (data only has the species and group columns)"
-    }, call. = FALSE)
+    stop("No trait columns to join (data only has the species column)",
+         call. = FALSE)
   }
 
   # ---- Match data species through the backbone ----
@@ -234,18 +245,12 @@ add_data <- function(x, data,
 
   # ---- Grouped join (species x group -> wide output) ----
   if (!is.null(group_col)) {
-    if (!group_col %in% names(data_joinable)) {
-      stop(sprintf("group_col '%s' not found in data. Available: %s",
-                   group_col, paste(names(data_joinable), collapse = ", ")),
-           call. = FALSE)
-    }
-
     # The frame the shared group fill consumes: one row per (taxon, group),
     # keyed by the same lookup the flat path uses.
     grouped_df <- data.frame(
       lookup_name    = data_joinable$`.add_data_key`,
       .add_data_name = data_joinable$`.add_data_name`,
-      data_joinable[, c(group_col, cols), drop = FALSE],
+      data_joinable[, unique(c(group_col, cols)), drop = FALSE],
       stringsAsFactors = FALSE,
       check.names = FALSE
     )
@@ -254,6 +259,12 @@ add_data <- function(x, data,
     if (length(groups) == 1L && !anyNA(groups) && groups == "all") {
       groups <- sort(unique(grouped_df[[group_col]]))
       groups <- groups[!is.na(groups)]
+      n_no_group <- sum(is.na(grouped_df[[group_col]]))
+      if (n_no_group > 0L) {
+        warning(sprintf(paste0(
+          "%d row(s) of data have no '%s' value and are left out. Name NA in ",
+          "`groups` to include them."), n_no_group, group_col), call. = FALSE)
+      }
     }
 
     # Build value_cols mapping (identity: output name = source name)

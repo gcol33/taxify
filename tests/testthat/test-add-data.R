@@ -128,8 +128,8 @@ test_that("add_data(group_col, groups = NA) does not error", {
                          group_col = "country", groups = NA, verbose = FALSE),
     NA
   )
-  # groups = NA resolves no group, so the single status column is created and
-  # left NA rather than erroring.
+  # groups = NA asks for the rows without a group; there are none, so the single
+  # status column is created and left NA rather than erroring.
   expect_true("status" %in% names(enriched))
 })
 
@@ -535,4 +535,54 @@ test_that("add_data(group_col) does not join the group column as a trait", {
   expect_false(anyNA(long$country))
   expect_equal(long$country, rep(c("AT", "DE"), each = 3L))
   expect_equal(long$status, c("native", "native", NA, "alien", NA, NA))
+})
+
+test_that("add_data(group_col) joins a species and group checklist as membership", {
+  setup_mock_backend()
+  result <- taxify(c("Quercus robur", "Pinus sylvestris"), verbose = FALSE)
+  checklist <- data.frame(species = c("Quercus robur", "Quercus robur",
+                                      "Pinus sylvestris"),
+                          country = c("AT", "DE", "AT"))
+
+  wide <- add_data(result, checklist, species_col = "species",
+                   group_col = "country", verbose = FALSE)
+  expect_equal(wide$country_AT, c("AT", "AT"))
+  expect_equal(wide$country_DE, c("DE", NA))
+  named <- add_data(result, checklist, species_col = "species",
+                    group_col = "country", cols = "country", verbose = FALSE)
+  expect_equal(named$country_DE, wide$country_DE)
+
+  long <- taxify_long(wide)
+  expect_equal(long$country, c("AT", "AT", "DE", "DE"))
+  expect_equal(long$data_country, c("AT", "AT", "DE", NA))
+  expect_equal(nrow(taxify_long(wide, drop_na = TRUE)), 3L)
+
+  one <- add_data(result, checklist[2L, ], species_col = "species",
+                  group_col = "country", verbose = FALSE)
+  expect_equal(taxify_long(one)$data_country, c("DE", NA))
+
+  expect_error(add_data(result, checklist["species"], species_col = "species",
+                        verbose = FALSE), "No trait columns")
+  expect_error(add_data(result, checklist, species_col = "species",
+                        group_col = "region", verbose = FALSE),
+               "group_col 'region' not found")
+})
+
+test_that("add_data(groups = \"all\") reports the rows that have no group", {
+  setup_mock_backend()
+  result <- taxify(c("Quercus robur", "Pinus sylvestris"), verbose = FALSE)
+  traits <- data.frame(species = c("Quercus robur", "Quercus robur",
+                                   "Pinus sylvestris"),
+                       country = c("AT", NA, "DE"),
+                       status  = c("native", "alien", "native"))
+  join <- function(...) add_data(result, traits, species_col = "species",
+                                 group_col = "country", verbose = FALSE, ...)
+
+  expect_warning(out <- join(), "1 row\\(s\\) of data have no 'country' value")
+  expect_equal(out$status_AT, c("native", NA))
+  expect_equal(out$status_DE, c(NA, "native"))
+
+  expect_no_warning(join(groups = "AT"))
+  expect_no_warning(both <- join(groups = c("AT", NA)))
+  expect_equal(both$status_NA, c("alien", NA))
 })

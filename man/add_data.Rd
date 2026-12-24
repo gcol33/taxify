@@ -47,7 +47,10 @@ is known.}
 
 \item{cols}{Character vector of column names from \code{data} to join. If \code{NULL}
 (default), all columns except \code{species_col} (and \code{group_col}, when set)
-are joined.}
+are joined. Where \code{data} holds nothing but the species and the group column
+(a checklist: which species occurs in which country), the group column
+itself is joined, so \code{country_AT} reads \code{"AT"} for a species listed in AT
+and \code{NA} otherwise.}
 
 \item{group_col}{Character or \code{NULL}. Column in \code{data} that defines groups
 (e.g., country codes, regions). When set, the output is pivoted to wide
@@ -56,7 +59,9 @@ like the built-in grouped enrichments. Use \code{\link[=taxify_long]{taxify_long
 back to long format. Default \code{NULL} (flat join, one row per species).}
 
 \item{groups}{Character vector or \code{"all"}. Which groups to include when
-\code{group_col} is set. Default \code{"all"}.}
+\code{group_col} is set. Default \code{"all"}: every group in \code{data}. A row whose
+group is \code{NA} belongs to none, so it is left out with a warning; name \code{NA}
+in \code{groups} to include those rows as a group of their own.}
 
 \item{fuzzy}{Logical. Enable fuzzy matching for names in \code{data}.
 Default \code{TRUE}.}
