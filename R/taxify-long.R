@@ -163,8 +163,7 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
     # Single-group case: the base columns exist and no group-suffixed variant
     # does (a companion column such as <base>_sources is not a group).
     if (all(cols %in% all_names)) {
-      x[[group_col]] <- NA_character_
-      return(x)
+      return(set_col_value(x, group_col, NA_character_))
     }
     stop(sprintf(
       "No suffixed columns found for base names: %s\nAvailable columns: %s",
@@ -186,14 +185,14 @@ taxify_long <- function(x, cols = NULL, group_col = NULL, drop_na = FALSE) {
   for (i in seq_along(groups)) {
     g <- groups[i]
     frame <- x[, id_cols, drop = FALSE]
-    frame[[group_col]] <- g
+    frame <- set_col_value(frame, group_col, g)
     for (base in names(col_assignments)) {
       ca <- col_assignments[[base]]
       idx <- which(ca$suffix == g)
       if (length(idx) == 1L) {
         frame[[base]] <- x[[ca$full_col[idx]]]
       } else {
-        frame[[base]] <- NA
+        frame <- set_col_value(frame, base, NA)
       }
     }
     frames[[i]] <- frame

@@ -101,3 +101,23 @@ test_that("taxify_long() auto-detects from grouped-enrichment metadata", {
   expect_true(nrow(long) >= 2L)
   expect_true(any(c("country", "country_code") %in% names(long)))
 })
+
+test_that("taxify_long() reshapes a zero-row frame to a zero-row long frame", {
+  x <- data.frame(
+    input_name = c("a", "b"),
+    status_AT  = c("invasive", NA),
+    status_DE  = c(NA, "invasive"),
+    stringsAsFactors = FALSE
+  )
+  full <- taxify_long(x, cols = "status", group_col = "country")
+  zero <- taxify_long(x[0, ], cols = "status", group_col = "country")
+  expect_equal(nrow(zero), 0L)
+  expect_identical(names(zero), names(full))
+
+  # Single-group format (no suffixed variant) takes the same input.
+  flat <- data.frame(input_name = character(0), status = character(0),
+                     stringsAsFactors = FALSE)
+  out <- taxify_long(flat, cols = "status", group_col = "country")
+  expect_equal(nrow(out), 0L)
+  expect_true("country" %in% names(out))
+})
