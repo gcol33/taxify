@@ -41,9 +41,12 @@ detect_hybrid <- function(name) {
   }
 
   # Case 2: "x" between genus and epithet → nothospecies
-  # e.g., "Quercus x hispanica"
+  # e.g., "Quercus x hispanica". In an all-caps name ("QUERCUS X HISPANICA")
+  # the epithet is uppercase like the genus.
+  caps_genus <- nchar(tokens[1L]) > 1L && tokens[1L] == toupper(tokens[1L])
   if (length(tokens) >= 3L && grepl("^[A-Z]", tokens[1L]) &&
-      tolower(tokens[2L]) == "x" && grepl("^[a-z]", tokens[3L])) {
+      tolower(tokens[2L]) == "x" &&
+      grepl(if (caps_genus) "^[A-Za-z]" else "^[a-z]", tokens[3L])) {
     # Check if there's more after — could be a formula
     # "Quercus x hispanica" = nothospecies (3 tokens)
     # vs. a formula would have another "x" later
