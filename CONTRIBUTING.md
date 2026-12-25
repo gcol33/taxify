@@ -97,9 +97,14 @@ devtools::test()
 
 Run a complete package check:
 
-```r
-devtools::check()
+```bash
+Rscript scripts/check-package.R --as-cran --no-manual
 ```
+
+The script builds from a copy of the files git tracks or would add, and writes
+the tarball and `taxify.Rcheck` to your cache directory (`--out=DIR` for another
+one). Keep check output out of the package directory: `R CMD build` copies
+everything in it, ignored folders included, before it applies `.Rbuildignore`.
 
 Run a subset of tests during development:
 
@@ -197,7 +202,9 @@ pipeline lives in taxifydb; the taxify side is a thin constructor plus a
 3. **Run tests and checks** before committing:
    ```r
    devtools::test()
-   devtools::check()
+   ```
+   ```bash
+   Rscript scripts/check-package.R --as-cran --no-manual
    ```
 4. **Update documentation** with `roxygen2` and `NEWS.md`.
 5. **Update vignettes/examples** if user-facing behavior changes.
@@ -223,7 +230,7 @@ pipeline lives in taxifydb; the taxify side is a thin constructor plus a
 
 ## Pull request checklist
 
-- [ ] Tests pass (`devtools::test()` and `devtools::check()`)
+- [ ] Tests pass (`devtools::test()` and `scripts/check-package.R`)
 - [ ] Documentation updated (roxygen + `NEWS.md`)
 - [ ] Vignettes/examples updated if needed
 - [ ] No unrelated formatting changes
