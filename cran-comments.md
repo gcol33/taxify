@@ -1,39 +1,14 @@
-## Submission after archival
+## Update of a package on CRAN
 
-taxify was archived on 2026-11-02 ("Left 4.4GB in .local/share/R"), after
-Prof. Ripley's report of 2026-10-25 that taxify had stored 4.4 GB (the COL,
-GBIF and WFO backbones) in `~/.local/share/R/taxify` on his check server.
+taxify 0.7.1 was published on 2026-11-02 and checks OK on all CRAN flavours.
+This release adds a backbone (EuroSL), corrects how several forms of name are
+read and matched, and corrects how add_data() joins factor and date columns
+(see NEWS.md for 0.8.0 to 0.9.2).
 
-Version 0.7.0, accepted on 2026-10-27, stopped taxify from writing there
-unasked, but it did not remove what earlier versions had already written:
-those files were left by the checks of taxify 0.2.12 / 0.3.4 (June/July
-2026), whose tests ran against the real data directory, and nothing in 0.7.0
-deleted them. This version does:
-
-* Each session records when it first reads a backbone or enrichment build (a
-  `.last_used` stamp in the build's directory).
-* When the package is loaded, every outdated build in the data directory that
-  has not been read or downloaded for `getOption("taxify.max_unused_days")`
-  days (default 90) is deleted, together with the files of interrupted
-  downloads and the directories this leaves empty, and a startup message
-  reports the space freed. A build is outdated when it is stored in the
-  uncompressed format used before 0.7.0, or when a newer build of it has been
-  published. The current build of a backbone stays, so a user who has not run
-  taxify for a few months does not have to download it again.
-  `options(taxify.max_unused_days = Inf)` turns this off.
-* On the check server, the first check of this version loads the package with
-  the files from June/July in place (old format, more than 90 days old, never
-  read since), removes them, and removes the empty `~/.local/share/R/taxify`
-  directory. A test reproduces this on a data directory with an old-format
-  build aged 120 days (tests/testthat/test-taxify-clean.R).
-* `taxify_clean(unused_days = )` applies the same rule on demand.
-
-The behaviour of 0.7.0 stays in place: no backbone is downloaded unless the
-user asks for it (`install_backbones()` / `taxify_download()`; any other
-function asks via `utils::askYesNo()` in an interactive session and stops
-with an error in a non-interactive one), a refresh replaces the installed
-build, the stores are several times smaller in the storage format of vectra
-0.14.0, and `taxify_clean()` / `taxify_store()` manage and list the data.
+The rules on the user data directory introduced in 0.7.0 and 0.7.1 are
+unchanged: no backbone is downloaded unless the user asks for it, a refresh
+replaces the installed build, and outdated builds that have not been used for
+90 days are deleted when the package is loaded.
 
 What is written where:
 
@@ -60,28 +35,13 @@ repository declared in `Additional_repositories`
 
 ## Test environments
 
-* Local: Windows 11, R-devel (2026-10-26 r90766 ucrt), R CMD check --as-cran
+* Local: Windows 11, R-devel (2026-11-17 r90926 ucrt), R CMD check --as-cran
   --run-donttest with `_R_CHECK_CRAN_INCOMING_CHECK_FILE_URIS_=TRUE`, and
   R_USER_DATA_DIR / R_USER_CACHE_DIR pointed at empty directories (still empty
-  afterwards).
-* win-builder R-devel (2026-11-01 r90825 ucrt): Status 1 NOTE, check time
-  248 s, for a first build of 0.7.1 whose rule removed every build left unused.
-  This version narrows the rule to outdated builds (one R function and its
-  tests); the local R-devel check above is of this version.
-
-## R CMD check results
-
-0 errors | 0 warnings | 1 note
-
-The note is the incoming-feasibility note: "New submission / Package was
-archived on CRAN" (answered above), and "Suggests or Enhances not in
-mainstream repositories: taxifydb", confirmed available via
-Additional_repositories in the same check output ("taxifydb   yes
-https://gcol33.r-universe.dev"). taxifydb is used strictly conditionally,
-guarded by `requireNamespace()`, and taxify is fully functional without it.
-The same note was present in the accepted 0.7.0 submission.
-
-The database names in the Description (WFO, COL, GBIF, etc.) are single-quoted.
+  afterwards). The tests ran in a second check of the same tarball.
+* win-builder R-devel and R-release: PENDING
+* GitHub Actions: Ubuntu (R-devel, release, oldrel-1), Windows and macOS
+  (release).
 
 ## Reverse dependencies
 
