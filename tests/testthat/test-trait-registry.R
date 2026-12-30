@@ -84,16 +84,17 @@ crosswalk_tables <- function(f) {
   found
 }
 
-# A `covr:::count("<file>:<line>:...")` call, which covr inserts as a sibling of
-# every instrumented expression. Its key is a string literal that is not a source
-# value, so the call is skipped rather than read for literals.
-is_covr_count <- function(e) {
-  fn <- e[[1L]]
-  if (is.call(fn) && length(fn) == 3L && is.name(fn[[1L]]) &&
-      as.character(fn[[1L]]) %in% c("::", ":::")) {
-    fn <- fn[[3L]]
+# covr wraps each expression it counts as `if (TRUE) { <counter>; <expression> }`.
+# The counter holds a file:line key that is not a source value, so only the
+# wrapped expression is read. The counter call itself differs between covr
+# versions, the wrapper does not.
+covr_wrapped <- function(e) {
+  if (is.call(e) && identical(e[[1L]], as.name("if")) && isTRUE(e[[2L]]) &&
+      is.call(e[[3L]]) && identical(e[[3L]][[1L]], as.name("{")) &&
+      length(e[[3L]]) == 3L) {
+    return(list(e[[3L]][[3L]]))
   }
-  is.name(fn) && identical(as.character(fn), "count")
+  NULL
 }
 
 # Every character literal in a function body. For a map written out by hand
@@ -106,7 +107,8 @@ body_literals <- function(f) {
       return(invisible(NULL))
     }
     if (is.call(e) || is.pairlist(e)) {
-      if (is.call(e) && is_covr_count(e)) return(invisible(NULL))
+      wrapped <- covr_wrapped(e)
+      if (!is.null(wrapped)) return(walk(wrapped[[1L]]))
       for (i in seq_along(e)) {
         el <- tryCatch(e[[i]], error = function(err) NULL)
         if (!is.null(el)) walk(el)
