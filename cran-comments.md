@@ -39,7 +39,8 @@ repository declared in `Additional_repositories`
   --run-donttest with `_R_CHECK_CRAN_INCOMING_CHECK_FILE_URIS_=TRUE`, and
   R_USER_DATA_DIR / R_USER_CACHE_DIR pointed at empty directories (still empty
   afterwards). The tests ran in a second check of the same tarball.
-* win-builder R-devel and R-release: PENDING
+* win-builder: R-devel (2026-12-27 r91164) and R-release 4.6.2, 1 NOTE each,
+  check time under 300 s
 * GitHub Actions: Ubuntu (R-devel, release, oldrel-1), Windows and macOS
   (release).
 
