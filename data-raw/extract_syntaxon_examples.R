@@ -40,16 +40,16 @@ write_rows <- function(df, name) {
 tmp <- tempfile("syntaxa_")
 dir.create(tmp)
 
-evc <- taxifydb::download_evc(file.path(tmp, "evc"))
-df <- taxifydb::read_evc(evc$synonyms, evc$units, evc$synonyms_2016,
+evc <- taxifydb:::download_evc(file.path(tmp, "evc"))
+df <- taxifydb:::read_evc(evc$synonyms, evc$units, evc$synonyms_2016,
                          verbose = FALSE)
 df <- df[substr(df$evc_code, 1L, 2L) %in% EVC_CLASSES, , drop = FALSE]
 df$description <- NULL
 df$remark <- NULL
 write_rows(df, "evc")
 
-cz <- taxifydb::download_vegcz(file.path(tmp, "vegcz"))
-df <- taxifydb::read_vegcz(cz$synonyms, cz$units, verbose = FALSE)
+cz <- taxifydb:::download_vegcz(file.path(tmp, "vegcz"))
+df <- taxifydb:::read_vegcz(cz$synonyms, cz$units, verbose = FALSE)
 df <- df[substr(df$vegcz_code, 1L, 2L) %in% VEGCZ_CLASSES, , drop = FALSE]
 df$description_cz <- NULL
 df$description_en <- NULL
