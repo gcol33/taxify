@@ -40,9 +40,8 @@ coverage_vtr_path <- function() {
 
 #' Resolve a register asset, downloading it on first use
 #'
-#' Same fallback chain as the backbones and enrichments: disk, then the
-#' pre-built `.vtr` from the manifest, then a `taxifydb` build. Returns `NULL`
-#' rather than erroring when none of those work, so an offline session degrades
+#' Disk first, then the pre-built `.vtr` from the manifest. Returns `NULL`
+#' rather than erroring when neither works, so an offline session degrades
 #' to the behaviour of a missing register (the columns it fills come back `NA`)
 #' instead of failing the whole call.
 #'
@@ -68,10 +67,6 @@ ensure_register_asset <- function(asset, verbose = TRUE) {
                   error = function(e) NULL)
   if (!is.null(out) && file.exists(out)) return(out)
 
-  if (requireNamespace("taxifydb", quietly = TRUE)) {
-    tryCatch(taxifydb::build_register(verbose = verbose), error = function(e) NULL)
-    if (file.exists(path)) return(path)
-  }
   NULL
 }
 
@@ -126,8 +121,7 @@ taxify_load_register <- function(force = FALSE, verbose = TRUE) {
   if (is.null(path)) {
     stop(sprintf(
       paste0("Genus register not available at: %s\n",
-             "Download it with taxify_download(\"register\"), or build it ",
-             "locally with taxifydb::build_register()."),
+             "Download it with taxify_download(\"register\")."),
       register_vtr_path()
     ), call. = FALSE)
   }
@@ -208,8 +202,7 @@ taxify_register_coverage <- function(genus) {
   if (is.null(path)) {
     stop(sprintf(
       paste0("Backbone coverage not available at: %s\n",
-             "Download it with taxify_download(\"register\"), or build it ",
-             "locally with taxifydb::build_register()."),
+             "Download it with taxify_download(\"register\")."),
       coverage_vtr_path()
     ), call. = FALSE)
   }

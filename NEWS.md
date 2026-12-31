@@ -33,6 +33,12 @@
   factor with its levels and their order (it was joined as its integer codes),
   a date as a date (it was joined as the text of its day number).
 
+## Genus register
+
+* A missing genus register is no longer built through taxifydb when its download
+  fails: the build was written elsewhere and never used. The columns it fills are
+  `NA`, as before.
+
 # taxify 0.9.1
 
 ## Data
